@@ -8,12 +8,11 @@
 // clang-format off
 
 #ifdef _WIN32
-  // this is defined in Windows and also in ncurses
+  // this is defined in Windows and also in ncurses/pdcurses
   #undef KEY_EVENT
-  #ifdef _MSVC_LANG
-    // On Microsoft Visual Studio 2019, this constant also needs to
-    // be undefined.  Also, we need to use the PDCurses library rather
-    // than a system library, and it has a different include file name.
+  #if defined(_MSVC_LANG) || defined(USE_PDCURSES)
+    // On Microsoft Visual Studio / PDCurses, this constant also needs to
+    // be undefined, and PDCurses uses <curses.h>.
     #undef MOUSE_MOVED
     #include <curses.h>
   #else

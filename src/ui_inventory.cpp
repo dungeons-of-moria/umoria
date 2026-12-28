@@ -336,12 +336,12 @@ static bool verifyAction(const char *prompt, int item) {
     return getInputConfirmation(msg);
 }
 
-static void requestAndShowInventoryScreen(bool recoverScreen) {
+static bool requestAndShowInventoryScreen(bool recoverScreen) {
     if (game.doing_inventory_command == 0) {
         game.screen.screen_left_pos = 50;
         game.screen.screen_bottom_pos = 0;
         game.screen.current_screen_id = Screen::Blank; // this forces exit of inventoryExecuteCommand() if selecting is not set true
-        return;
+        return true;
     }
 
     // Take up where we left off after a previous inventory command. -CJS-
@@ -352,7 +352,7 @@ static void requestAndShowInventoryScreen(bool recoverScreen) {
     if (screen_has_changed) {
         if (recoverScreen || !getInputConfirmation("Continuing with inventory command?")) {
             game.doing_inventory_command = 0;
-            return;
+            return false;
         }
         game.screen.screen_left_pos = 50;
         game.screen.screen_bottom_pos = 0;
@@ -361,6 +361,7 @@ static void requestAndShowInventoryScreen(bool recoverScreen) {
     Screen currentScreen = game.screen.current_screen_id;
     game.screen.current_screen_id = Screen::Wrong;
     uiCommandSwitchScreen(currentScreen);
+    return true;
 }
 
 static bool uiCommandInventoryTakeOffItem(bool selecting) {
@@ -1011,7 +1012,10 @@ void inventoryExecuteCommand(char command) {
     if (command == ' ') {
         recoverScreen = true;
     }
-    requestAndShowInventoryScreen(recoverScreen);
+    if (!requestAndShowInventoryScreen(recoverScreen)) {
+        terminalRestoreScreen();
+        return;
+    }
 
     do {
         if (isupper((int) command) != 0) {
@@ -1220,7 +1224,11 @@ bool inventoryGetInputForItemId(int &commandKeyId, const char *prompt, int itemI
                     game.player_free_turn = true;
                     break;
                 case '/':
-                    done = inventorySwitchPackMenu(description, menu, menuActive, itemIdEnd);
+                    if (packFull) {
+                        done = inventorySwitchPackMenu(description, menu, menuActive, itemIdEnd);
+                    } else {
+                        terminalBellSound();
+                    }
 
                     break;
                 case '*': // activate menu if required

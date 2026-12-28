@@ -234,12 +234,12 @@ static void initializeTreasureLevels() {
 
 // Adjust prices of objects -RAK-
 static void priceAdjust() {
-#if (COST_ADJUSTMENT != 100)
-    // round half-way cases up
-    for (auto &item : game_objects) {
-        item.cost = ((item.cost * COST_ADJUSTMENT) + 50) / 100;
+    if (COST_ADJUSTMENT != 100) {
+        // round half-way cases up
+        for (auto &item : game_objects) {
+            item.cost = ((item.cost * COST_ADJUSTMENT) + 50) / 100;
+        }
     }
-#endif
 }
 
 // Moria game module -RAK-
@@ -306,7 +306,7 @@ static void playerUpdateLightStatus() {
     }
 }
 
-static void playerActivateHeroism() {
+void playerActivateHeroism() {
     py.flags.status |= config::player::status::PY_HERO;
     playerDisturb(0, 0);
 
@@ -337,7 +337,7 @@ static void playerDisableHeroism() {
     printCharacterMaxHitPoints();
 }
 
-static void playerActivateSuperHeroism() {
+void playerActivateSuperHeroism() {
     py.flags.status |= config::player::status::PY_SHERO;
     playerDisturb(0, 0);
 

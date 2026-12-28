@@ -25,7 +25,7 @@ static bool spellGetId(int *spell_ids, int number_of_choices, int &spell_id, int
         offset = config::spells::NAME_OFFSET_PRAYERS;
     }
 
-    char spellChoice;
+    char spellChoice = 0;
     while (!spell_found && getMenuItemId(str, spellChoice)) {
         if (isupper((int) spellChoice) != 0) {
             spell_id = spellChoice - 'A' + first_spell;
@@ -333,7 +333,9 @@ bool spellDarkenArea(Coord_t coord) {
 
                 if (tile.perma_lit_room && tile.feature_id <= MAX_CAVE_FLOOR) {
                     tile.permanent_light = false;
-                    tile.feature_id = TILE_DARK_FLOOR;
+                    if (tile.feature_id <= MAX_CAVE_ROOM) {
+                        tile.feature_id = TILE_DARK_FLOOR;
+                    }
 
                     dungeonLiteSpot(spot);
 
