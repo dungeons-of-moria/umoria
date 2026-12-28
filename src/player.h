@@ -292,3 +292,7 @@ void quaff();
 
 // player_pray.cpp
 void pray();
+
+// game_run.cpp
+void playerActivateHeroism();
+void playerActivateSuperHeroism();

@@ -6,21 +6,29 @@
 // clang-format off
 #include "headers.h"
 
+#ifndef MORIA_DATA_DIR
+#define MORIA_DATA_DIR "data"
+#endif
+#ifndef MORIA_SCORES_PATH
+#define MORIA_SCORES_PATH "scores.dat"
+#endif
+
 namespace config {
     // Data files used by Umoria
-    // NOTE: use relative paths to the executable binary.
+    // NOTE: use relative paths to the executable binary by default, or override
+    // via MORIA_DATA_DIR / MORIA_SCORES_PATH at compile time (e.g. for Debian packaging).
     namespace files {
-        const std::string splash_screen = "data/splash.txt";
-        const std::string welcome_screen = "data/welcome.txt";
+        const std::string splash_screen = MORIA_DATA_DIR "/splash.txt";
+        const std::string welcome_screen = MORIA_DATA_DIR "/welcome.txt";
         const std::string license = "LICENSE";
-        const std::string versions_history = "data/versions.txt";
-        const std::string help = "data/help.txt";
-        const std::string help_wizard = "data/help_wizard.txt";
-        const std::string help_roguelike = "data/rl_help.txt";
-        const std::string help_roguelike_wizard = "data/rl_help_wizard.txt";
-        const std::string death_tomb = "data/death_tomb.txt";
-        const std::string death_royal = "data/death_royal.txt";
-        const std::string scores = "scores.dat";
+        const std::string versions_history = MORIA_DATA_DIR "/versions.txt";
+        const std::string help = MORIA_DATA_DIR "/help.txt";
+        const std::string help_wizard = MORIA_DATA_DIR "/help_wizard.txt";
+        const std::string help_roguelike = MORIA_DATA_DIR "/rl_help.txt";
+        const std::string help_roguelike_wizard = MORIA_DATA_DIR "/rl_help_wizard.txt";
+        const std::string death_tomb = MORIA_DATA_DIR "/death_tomb.txt";
+        const std::string death_royal = MORIA_DATA_DIR "/death_royal.txt";
+        const std::string scores = MORIA_SCORES_PATH;
         std::string save_game = "game.sav";
     } // namespace files
 

@@ -809,7 +809,11 @@ void monsterExecuteCastingOfSpell(Monster_t &monster, int monster_id, int spell_
                     py.misc.current_mana -= num;
                 }
                 printCharacterCurrentMana();
-                monster.hp += 6 * (num);
+                int max_hp = maxDiceRoll(creatures_list[monster.creature_id].hit_die);
+                monster.hp += 6 * num;
+                if (monster.hp > max_hp) {
+                    monster.hp = (int16_t) max_hp;
+                }
             }
             break;
         case 20: // Breath Light

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.6 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.10 FATAL_ERROR)
 
 # Do not allow in-source builds
 if (${CMAKE_SOURCE_DIR} STREQUAL "${PROJECT_SOURCE_DIR}/src")
@@ -27,48 +27,73 @@ set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED on)
 
 #
-# Core set of warnings
+# Compiler warnings (enable as many of the core and additional warnings as
+# supported by the active compiler, be it GCC, Clang or MSVC).
 #
-# set(cxx_warnings "-Wall")
-# set(cxx_warnings "${cxx_warnings} -Wextra")
-# set(cxx_warnings "${cxx_warnings} -Wpedantic")
-# set(cxx_warnings "${cxx_warnings} -Wshadow")
-# set(cxx_warnings "${cxx_warnings} -Werror")
-# set(cxx_warnings "${cxx_warnings} -pedantic-errors")
-# set(cxx_warnings "${cxx_warnings} -Weffc++ ")
+include(CheckCXXCompilerFlag)
 
-# Additional warnings
-# set(cxx_warnings "${cxx_warnings} -Wcast-align")
-# set(cxx_warnings "${cxx_warnings} -Wdisabled-optimization")
-# set(cxx_warnings "${cxx_warnings} -Wfloat-equal")
-# set(cxx_warnings "${cxx_warnings} -Winline")
-# set(cxx_warnings "${cxx_warnings} -Winvalid-pch")
-# set(cxx_warnings "${cxx_warnings} -Wmissing-format-attribute")
-# set(cxx_warnings "${cxx_warnings} -Wmissing-include-dirs")
-# set(cxx_warnings "${cxx_warnings} -Wpacked")
-# set(cxx_warnings "${cxx_warnings} -Wredundant-decls")
-# set(cxx_warnings "${cxx_warnings} -Wswitch-default")
-# set(cxx_warnings "${cxx_warnings} -Wswitch-enum")
-# set(cxx_warnings "${cxx_warnings} -Wunreachable-code")
-# set(cxx_warnings "${cxx_warnings} -Wwrite-strings")
-# set(cxx_warnings "${cxx_warnings} -Wno-deprecated-declarations")
+set(cxx_warnings "")
+if (MSVC)
+    set(candidate_warnings
+        "/W4"
+        "/permissive-"
+    )
+else ()
+    set(candidate_warnings
+        # Core set of warnings
+        "-Wall"
+        "-Wextra"
+        "-Wpedantic"
+        "-Wshadow"
+        "-pedantic-errors"
+        "-Weffc++"
 
-# Some very strict warnings, that will be nice to use, but require some hefty refactoring
-# set(cxx_warnings "${cxx_warnings} -Wcast-qual")
-# set(cxx_warnings "${cxx_warnings} -Wconversion")
-# set(cxx_warnings "${cxx_warnings} -Wformat=2")
-# set(cxx_warnings "${cxx_warnings} -Wpadded")
-# set(cxx_warnings "${cxx_warnings} -Wstrict-overflow")
-# set(cxx_warnings "${cxx_warnings} -fno-strict-aliasing")
+        # Additional warnings
+        "-Wcast-align"
+        "-Wdisabled-optimization"
+        "-Wfloat-equal"
+        "-Winline"
+        "-Winvalid-pch"
+        "-Wmissing-format-attribute"
+        "-Wmissing-include-dirs"
+        "-Wpacked"
+        "-Wredundant-decls"
+        "-Wswitch-default"
+        "-Wswitch-enum"
+        "-Wunreachable-code"
+        "-Wwrite-strings"
+        "-Wno-deprecated-declarations"
+    )
+endif ()
 
-set(cxx_warnings "${cxx_warnings} -Wno-format-overflow")
-set(cxx_warnings "${cxx_warnings} -Wno-format-truncation")
+foreach (flag ${candidate_warnings})
+    string(REGEX REPLACE "[^A-Za-z0-9]" "_" flag_var "CXX_FLAG_${flag}")
+    check_cxx_compiler_flag("${flag}" ${flag_var})
+    if (${flag_var})
+        set(cxx_warnings "${cxx_warnings} ${flag}")
+    endif ()
+endforeach ()
 
 #
 # Set the flags and warnings for the debug/release builds
 #
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g3 -O0 ${cxx_warnings}")
-set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O2 ${cxx_warnings}")
+if (MSVC)
+    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${cxx_warnings}")
+    set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${cxx_warnings}")
+else ()
+    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g3 -O0 ${cxx_warnings}")
+    set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O2 ${cxx_warnings}")
+endif ()
+
+# Optional compile-time path overrides (e.g., for Debian / Linux distro packaging)
+set(MORIA_DATA_DIR "" CACHE STRING "Override path to umoria data directory (e.g., /usr/lib/games/moria)")
+set(MORIA_SCORES_PATH "" CACHE STRING "Override path to umoria scores file (e.g., /var/games/moria/scores.dat)")
+if (NOT "${MORIA_DATA_DIR}" STREQUAL "")
+    add_definitions(-DMORIA_DATA_DIR="${MORIA_DATA_DIR}")
+endif ()
+if (NOT "${MORIA_SCORES_PATH}" STREQUAL "")
+    add_definitions(-DMORIA_SCORES_PATH="${MORIA_SCORES_PATH}")
+endif ()
 
 
 #
@@ -248,7 +273,9 @@ endif(MSVC)
 # This is horrible, but needed bacause `find_package()` doesn't use the
 # include/lib inside the /mingw32 or /mingw64 directories, and with
 # `ncurses-devel` installed, it won't compile.
-if ((MSYS OR MINGW) AND "$ENV{MINGW}" STREQUAL "")
+if (DEFINED CURSES_INCLUDE_DIR AND DEFINED CURSES_LIBRARIES)
+    message(STATUS "NOTE: Using user-specified Curses: ${CURSES_LIBRARIES}")
+elseif ((MSYS OR MINGW) AND "$ENV{MINGW}" STREQUAL "")
     message(FATAL_ERROR "You must set the MINGW environment variable ('mingw64' or 'mingw32'). Example: MINGW=mingw64 cmake .")
     message(FATAL_ERROR "This will be the directory used for locating the ncurses library files.")
 elseif ((MSYS OR MINGW) AND NOT "$ENV{MINGW}" STREQUAL "")
