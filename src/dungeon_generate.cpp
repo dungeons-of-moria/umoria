@@ -9,10 +9,26 @@
 
 static Coord_t doors_tk[100];
 static int door_index;
+static int receding_lake_tile_count = -1;
 
 constexpr int SPELL_LAKE_MAX_RADIUS = 6;
 constexpr int SPELL_LAKE_GRID_SIZE = 2 * SPELL_LAKE_MAX_RADIUS + 1;
 constexpr int WATER_CRITICAL_TILE_SAFETY_RADIUS = 5;
+
+static void initializeRecedingLakeTileCount() {
+    if (receding_lake_tile_count >= 0) {
+        return;
+    }
+
+    receding_lake_tile_count = 0;
+    for (int y = 0; y < dg.height; y++) {
+        for (int x = 0; x < dg.width; x++) {
+            if (dg.floor[y][x].lake_recede_turns != 0) {
+                receding_lake_tile_count++;
+            }
+        }
+    }
+}
 
 // Returns a Dark/Light floor tile based on dg.current_level, and random number
 static uint8_t dungeonFloorTileForLevel() {
@@ -244,6 +260,8 @@ bool dungeonCreateLake(Coord_t center) {
         return false;
     }
 
+    initializeRecedingLakeTileCount();
+
     int radius_y = 3 + randomNumber(3);
     int radius_x = 3 + randomNumber(3);
     bool remaining[SPELL_LAKE_GRID_SIZE][SPELL_LAKE_GRID_SIZE] = {};
@@ -332,6 +350,7 @@ bool dungeonCreateLake(Coord_t center) {
             Tile_t &tile = dg.floor[at.y][at.x];
             if (tile.lake_recede_turns == 0) {
                 tile.submerged_feature_id = tile.feature_id;
+                receding_lake_tile_count++;
             }
             tile.feature_id = TILE_LAKE_WATER;
             if (tile.lake_recede_turns < recede_turns[y][x]) {
@@ -345,6 +364,11 @@ bool dungeonCreateLake(Coord_t center) {
 }
 
 void dungeonRecedeSpellLakes() {
+    initializeRecedingLakeTileCount();
+    if (receding_lake_tile_count == 0) {
+        return;
+    }
+
     for (int y = 0; y < dg.height; y++) {
         for (int x = 0; x < dg.width; x++) {
             Tile_t &tile = dg.floor[y][x];
@@ -355,6 +379,7 @@ void dungeonRecedeSpellLakes() {
             if (tile.feature_id != TILE_LAKE_WATER) {
                 tile.lake_recede_turns = 0;
                 tile.submerged_feature_id = 0;
+                receding_lake_tile_count--;
                 continue;
             }
 
@@ -372,6 +397,7 @@ void dungeonRecedeSpellLakes() {
             tile.feature_id = tile.submerged_feature_id;
             tile.lake_recede_turns = 0;
             tile.submerged_feature_id = 0;
+            receding_lake_tile_count--;
             dungeonLiteSpot(Coord_t{y, x});
         }
     }
@@ -1523,6 +1549,7 @@ void generateCave() {
     treasureLinker();
     monsterLinker();
     dungeonBlankEntireCave();
+    receding_lake_tile_count = 0;
 
     // We're in the dungeon more than the town, so let's default to that -MRC-
     dg.height = MAX_HEIGHT;

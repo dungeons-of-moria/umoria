@@ -24,7 +24,7 @@ static void moriaTerminalInitialize() {
     noecho();              // <curses.h> do not echo typed characters
     nonl();                // <curses.h> disable translation return/newline for detection of return key
     keypad(stdscr, true); // <curses.h> translate terminal arrow sequences into KEY_* values
-    // curs_set(0);        // <curses.h> sets the appearance of the cursor based on the value of visibility
+    (void) curs_set(0);    // Hide the terminal cursor; curses otherwise leaves it over the last tile drawn.
 
 #ifdef __APPLE__
     set_escdelay(50); // <curses.h> default delay on macOS is 1 second, let's do something about that!
@@ -560,14 +560,12 @@ void waitForContinueKey(int line_number) {
 // the count, with a call made for commands like run or rest.
 bool checkForNonBlockingKeyPress(int microseconds) {
 #ifdef _WIN32
-    (void) microseconds;
-
-    // Ugly non-blocking read...Ugh! -MRC-
-    timeout(8);
-    int result = getch();
+    timeout((microseconds + 999) / 1000);
+    int ch = getch();
     timeout(-1);
-
-    return result > 0;
+    if (ch == ERR) {
+        return false;
+    }
 #else
     struct timeval tbuf {};
     int ch;
@@ -586,11 +584,15 @@ bool checkForNonBlockingKeyPress(int microseconds) {
             eof_flag++;
             return false;
         }
-        return true;
+    } else {
+        return false;
     }
-
-    return false;
 #endif
+
+    if (ungetch(ch) == ERR) {
+        abort();
+    }
+    return true;
 }
 
 // Find a default user name from the system.
