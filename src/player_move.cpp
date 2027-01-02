@@ -444,9 +444,9 @@ void playerMove(int direction, bool do_pickup) {
     // a wall is a free turn normally, hence don't give player free turns
     // attacking each wall in an attempt to locate the invisible creature,
     // instead force player to tunnel into walls which always takes a turn
-    if (tile.creature_id < 2 || (!monster.lit && tile.feature_id >= MIN_CLOSED_SPACE)) {
+    if (tile.creature_id < 2 || (!monster.lit && tileIsClosedSpace(tile.feature_id))) {
         // Open floor spot
-        if (tile.feature_id <= MAX_OPEN_SPACE) {
+        if (tileIsOpenSpace(tile.feature_id)) {
             // Make final assignments of char coords
             Coord_t old_coord = py.pos;
 
@@ -455,6 +455,10 @@ void playerMove(int direction, bool do_pickup) {
 
             // Move character record (-1)
             dungeonMoveCreatureRecord(old_coord, py.pos);
+
+            if (tileIsWater(tile.feature_id) && (old_coord.y != py.pos.y || old_coord.x != py.pos.x)) {
+                inventoryRustEquipment(tile.feature_id == TILE_LAKE_WATER);
+            }
 
             // Check for new panel
             if (coordOutsidePanel(py.pos, false)) {

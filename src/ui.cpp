@@ -698,11 +698,11 @@ void displaySpellsList(const int *spell_ids, int number_of_choices, bool comment
         const char *p = nullptr;
         if (!comment) {
             p = "";
-        } else if ((py.flags.spells_forgotten & (1L << spell_id)) != 0) {
+        } else if ((py.flags.spells_forgotten & (uint32_t{1} << spell_id)) != 0) {
             p = " forgotten";
-        } else if ((py.flags.spells_learnt & (1L << spell_id)) == 0) {
+        } else if ((py.flags.spells_learnt & (uint32_t{1} << spell_id)) == 0) {
             p = " unknown";
-        } else if ((py.flags.spells_worked & (1L << spell_id)) == 0) {
+        } else if ((py.flags.spells_worked & (uint32_t{1} << spell_id)) == 0) {
             p = " untried";
         } else {
             p = "";

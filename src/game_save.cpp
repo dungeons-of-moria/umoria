@@ -47,6 +47,7 @@ static FILE *fileptr;
 static uint8_t xor_byte;
 static int from_save_file;  // can overwrite old save file when save
 static uint32_t start_time; // time that play started
+static constexpr uint8_t SAVE_EXTENSION_WATER_LAKES = 0xE7;
 
 // This save package was brought to by                -JWT-
 // and                                                -RAK-
@@ -108,9 +109,6 @@ static bool svWrite() {
     }
     if (config::options::prompt_to_pickup) {
         l |= 0x10;
-    }
-    if (config::options::use_roguelike_keys) {
-        l |= 0x20;
     }
     if (config::options::show_inventory_weights) {
         l |= 0x40;
@@ -381,6 +379,29 @@ static bool svWrite() {
         wrMonster(monsters[i]);
     }
 
+    wrByte(SAVE_EXTENSION_WATER_LAKES);
+    count = 0;
+    prev_char = 0;
+    for (auto &row : dg.floor) {
+        for (auto const &tile : row) {
+            auto char_tmp = (uint8_t) ((tile.lake_recede_turns & 0x0F) |
+                                       ((tile.submerged_feature_id & 0x07) << 4) |
+                                       (tile.drowned_corpse ? 0x80 : 0));
+
+            if (char_tmp != prev_char || count == UCHAR_MAX) {
+                wrByte((uint8_t) count);
+                wrByte(prev_char);
+                prev_char = char_tmp;
+                count = 1;
+            } else {
+                count++;
+            }
+        }
+    }
+
+    wrByte((uint8_t) count);
+    wrByte(prev_char);
+
     return !((ferror(fileptr) != 0) || fflush(fileptr) == EOF);
 }
 
@@ -464,6 +485,7 @@ bool loadGame(bool &generate) {
     uint8_t version_maj = 0;
     uint8_t version_min = 0;
     uint8_t patch_level = 0;
+    int extension_marker = EOF;
 
     generate = true;
     int fd = -1;
@@ -550,7 +572,6 @@ bool loadGame(bool &generate) {
         config::options::run_print_self = (l & 0x4) != 0;
         config::options::find_bound = (l & 0x8) != 0;
         config::options::prompt_to_pickup = (l & 0x10) != 0;
-        config::options::use_roguelike_keys = (l & 0x20) != 0;
         config::options::show_inventory_weights = (l & 0x40) != 0;
         config::options::highlight_seams = (l & 0x80) != 0;
         config::options::run_ignore_doors = (l & 0x100) != 0;
@@ -815,6 +836,9 @@ bool loadGame(bool &generate) {
                 tile->field_mark = (bool) ((char_tmp >> 5) & 0x1);
                 tile->permanent_light = (bool) ((char_tmp >> 6) & 0x1);
                 tile->temporary_light = (bool) ((char_tmp >> 7) & 0x1);
+                tile->lake_recede_turns = 0;
+                tile->submerged_feature_id = 0;
+                tile->drowned_corpse = false;
                 tile++;
             }
             total_count += count;
@@ -833,6 +857,34 @@ bool loadGame(bool &generate) {
         }
         for (int i = config::monsters::MON_MIN_INDEX_ID; i < next_free_monster_id; i++) {
             rdMonster(monsters[i]);
+        }
+
+        extension_marker = getc(fileptr);
+        if (extension_marker != EOF) {
+            uint8_t encoded_marker = (uint8_t) extension_marker;
+            uint8_t decoded_marker = encoded_marker ^ xor_byte;
+            xor_byte = encoded_marker;
+            if (decoded_marker != SAVE_EXTENSION_WATER_LAKES) {
+                goto error;
+            }
+
+            tile = &dg.floor[0][0];
+            total_count = 0;
+            while (total_count != MAX_HEIGHT * MAX_WIDTH) {
+                count = rdByte();
+                char_tmp = rdByte();
+                if (count == 0 || total_count + count > MAX_HEIGHT * MAX_WIDTH) {
+                    goto error;
+                }
+
+                for (int i = count; i > 0; i--) {
+                    tile->lake_recede_turns = char_tmp & 0x0F;
+                    tile->submerged_feature_id = (char_tmp >> 4) & 0x07;
+                    tile->drowned_corpse = ((char_tmp >> 7) & 0x1) != 0;
+                    tile++;
+                }
+                total_count += count;
+            }
         }
 
         generate = false; // We have restored a cave - no need to generate.

@@ -23,7 +23,7 @@ static void moriaTerminalInitialize() {
     raw();                 // <curses.h> disable control characters. I.e. Ctrl-C does not work!
     noecho();              // <curses.h> do not echo typed characters
     nonl();                // <curses.h> disable translation return/newline for detection of return key
-    keypad(stdscr, false); // <curses.h> disable keypad input as we handle that ourselves
+    keypad(stdscr, true); // <curses.h> translate terminal arrow sequences into KEY_* values
     // curs_set(0);        // <curses.h> sets the appearance of the cursor based on the value of visibility
 
 #ifdef __APPLE__
@@ -240,6 +240,22 @@ void messageLineClear() {
     move(coord.y, coord.x);
 }
 
+static bool isMovementKey(char key) {
+    switch (key) {
+        case '1':
+        case '2':
+        case '3':
+        case '4':
+        case '6':
+        case '7':
+        case '8':
+        case '9':
+            return true;
+        default:
+            return false;
+    }
+}
+
 // Outputs message to top line of screen
 // These messages are kept for later reference.
 void printMessage(const char *msg) {
@@ -271,7 +287,12 @@ void printMessage(const char *msg) {
             char key;
             do {
                 key = getKeyInput();
-            } while ((key != ' ') && (key != ESCAPE) && (key != '\n') && (key != '\r'));
+            } while ((key != ' ') && (key != ESCAPE) && (key != '\n') && (key != '\r') &&
+                     !isMovementKey(key));
+
+            if (isMovementKey(key) && ungetch(key) == ERR) {
+                abort();
+            }
         } else {
             combine_messages = true;
         }
@@ -361,6 +382,23 @@ char getKeyInput() {
                 }
                 endGame();
             }
+            return ESCAPE;
+        }
+
+        switch (ch) {
+            case KEY_UP:
+                return '8';
+            case KEY_DOWN:
+                return '2';
+            case KEY_LEFT:
+                return '4';
+            case KEY_RIGHT:
+                return '6';
+            default:
+                break;
+        }
+
+        if (ch > 0xFF) {
             return ESCAPE;
         }
 

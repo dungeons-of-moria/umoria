@@ -6,6 +6,9 @@
 // Misc code to access files used by Moria
 
 #include "headers.h"
+#include "version.h"
+
+#include <cerrno>
 
 // This must be included after fcntl.h, which has a prototype for `open' on some
 // systems.  Otherwise, the `open' prototype conflicts with the `topen' declaration.
@@ -17,8 +20,27 @@
 //  Craig Norborg (doc)    Mon Aug 10 16:41:59 EST 1987
 bool initializeScoreFile() {
     highscore_fp = fopen(config::files::scores.c_str(), (char *) "rb+");
+    if (highscore_fp != nullptr || errno != ENOENT) {
+        return highscore_fp != nullptr;
+    }
 
-    return highscore_fp != nullptr;
+    highscore_fp = fopen(config::files::scores.c_str(), (char *) "wb+x");
+    if (highscore_fp == nullptr) {
+        if (errno == EEXIST) {
+            highscore_fp = fopen(config::files::scores.c_str(), (char *) "rb+");
+        }
+        return highscore_fp != nullptr;
+    }
+
+    if (putc(CURRENT_VERSION_MAJOR, highscore_fp) == EOF || putc(CURRENT_VERSION_MINOR, highscore_fp) == EOF ||
+        putc(CURRENT_VERSION_PATCH, highscore_fp) == EOF || fflush(highscore_fp) != 0) {
+        (void) fclose(highscore_fp);
+        highscore_fp = nullptr;
+        (void) remove(config::files::scores.c_str());
+        return false;
+    }
+
+    return true;
 }
 
 // Attempt to open and print the file containing the intro splash screen text -RAK-
@@ -80,6 +102,7 @@ void displayDeathFile(const std::string &filename) {
     }
 
     clearScreen();
+    putQIO();
 
     constexpr uint8_t max_line_length = 80;
     char line_buffer[max_line_length];

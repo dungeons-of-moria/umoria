@@ -103,11 +103,11 @@ static bool monsterMakeVisible(Coord_t coord) {
 }
 
 // Choose correct directions for monster movement -RAK-
-static void monsterGetMoveDirection(int monster_id, int *directions) {
+static void monsterGetMoveDirectionTo(Coord_t source, Coord_t target, int *directions) {
     int ay, ax, movement;
 
-    int y = monsters[monster_id].pos.y - py.pos.y;
-    int x = monsters[monster_id].pos.x - py.pos.x;
+    int y = source.y - target.y;
+    int x = source.x - target.x;
 
     if (y < 0) {
         movement = 8;
@@ -251,6 +251,94 @@ static void monsterGetMoveDirection(int monster_id, int *directions) {
         default:
             break;
     }
+}
+
+static void monsterGetMoveDirection(int monster_id, int *directions) {
+    monsterGetMoveDirectionTo(monsters[monster_id].pos, py.pos, directions);
+}
+
+static bool monsterFindNearestDryTile(Coord_t source, Coord_t &target) {
+    int nearest_distance = dg.height + dg.width;
+    bool found = false;
+
+    for (int y = 1; y < dg.height - 1; y++) {
+        for (int x = 1; x < dg.width - 1; x++) {
+            Tile_t const &tile = dg.floor[y][x];
+            if (!tileIsOpenSpace(tile.feature_id) || tileIsWater(tile.feature_id)) {
+                continue;
+            }
+
+            int distance = std::abs(y - source.y) + std::abs(x - source.x);
+            if (distance < nearest_distance) {
+                nearest_distance = distance;
+                target = Coord_t{y, x};
+                found = true;
+            }
+        }
+    }
+
+    return found;
+}
+
+static bool monsterCanEscapeLake(Monster_t const &monster) {
+    for (int y = monster.pos.y - 1; y <= monster.pos.y + 1; y++) {
+        for (int x = monster.pos.x - 1; x <= monster.pos.x + 1; x++) {
+            if ((y == monster.pos.y && x == monster.pos.x) || !coordInBounds(Coord_t{y, x})) {
+                continue;
+            }
+
+            Tile_t const &tile = dg.floor[y][x];
+            if (tileIsOpenSpace(tile.feature_id) && !tileIsWater(tile.feature_id) && tile.creature_id == 0) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+static bool monsterShouldFlee(Monster_t const &monster, Creature_t const &creature) {
+    if (monster.sleep_count != 0 || monster.distance_from_player > config::monsters::MON_MAX_SIGHT ||
+        !los(py.pos, monster.pos) || (creature.movement & config::monsters::move::CM_WIN) != 0u ||
+        (creature.movement & config::monsters::move::CM_ATTACK_ONLY) != 0u ||
+        (creature.movement & config::monsters::move::CM_ONLY_MAGIC) != 0u ||
+        (creature.movement & (config::monsters::move::CM_MOVE_NORMAL | config::monsters::move::CM_RANDOM_MOVE)) ==
+            0u) {
+        return false;
+    }
+
+    int player_ac = py.misc.ac + py.misc.magical_ac;
+    if (player_ac < 0) {
+        player_ac = 0;
+    }
+    int player_combat_bonus = py.misc.display_to_hit + py.misc.display_to_damage;
+    if (player_combat_bonus < 0) {
+        player_combat_bonus = 0;
+    }
+    int player_power = py.misc.level * 4 + py.misc.current_hp.trunc() / 6 + player_ac / 2 + player_combat_bonus;
+    int monster_damage = 0;
+    for (uint8_t attack_id : creature.damage) {
+        if (attack_id == 0) {
+            break;
+        }
+
+        Dice_t const &attack = monster_attacks[attack_id].dice;
+        monster_damage += attack.dice * (attack.sides + 1) / 2;
+    }
+
+    int monster_hp = monster.hp > 0 ? monster.hp : 0;
+    int monster_power =
+        creature.level * 4 + monster_hp / 6 + creature.ac / 2 + creature.speed / 2 + monster_damage / 3;
+    int outmatched = player_power * 10 - monster_power * 14;
+    if (outmatched <= 0) {
+        return false;
+    }
+
+    int flee_chance = 20 + outmatched * 40 / (monster_power > 0 ? monster_power * 10 : 1);
+    if (flee_chance > 65) {
+        flee_chance = 65;
+    }
+    return randomNumber(100) <= flee_chance;
 }
 
 static void monsterPrintAttackDescription(char *msg, int attack_id) {
@@ -638,12 +726,21 @@ static void makeMove(int monster_id, int *directions, uint32_t &rcmove) {
 
         Tile_t &tile = dg.floor[coord.y][coord.x];
 
+        if ((move_bits & config::monsters::move::CM_WATER_ONLY) != 0u && !tileIsWater(tile.feature_id)) {
+            continue;
+        }
+        bool currently_in_water = tileIsWater(dg.floor[monster.pos.y][monster.pos.x].feature_id);
+        if ((move_bits & config::monsters::move::CM_FEAR_WATER) != 0u && !currently_in_water &&
+            tileIsWater(tile.feature_id)) {
+            continue;
+        }
+
         if (tile.feature_id == TILE_BOUNDARY_WALL) {
             continue;
         }
 
         // Floor is open?
-        if (tile.feature_id <= MAX_OPEN_SPACE) {
+        if (tileIsOpenSpace(tile.feature_id)) {
             do_move = true;
         } else if ((move_bits & config::monsters::move::CM_PHASE) != 0u) {
             // Creature moves through walls?
@@ -928,7 +1025,8 @@ bool monsterMultiply(Coord_t coord, int creature_id, int monster_id) {
         if (coordInBounds(position) && (position.y != coord.y || position.x != coord.x)) {
             Tile_t const &tile = dg.floor[position.y][position.x];
 
-            if (tile.feature_id <= MAX_OPEN_SPACE && tile.treasure_id == 0 && tile.creature_id != 1) {
+            if (monsterCanOccupyTile(creature_id, tile.feature_id) && tile.treasure_id == 0 &&
+                tile.creature_id != 1) {
                 // Creature there already?
                 if (tile.creature_id > 1) {
                     // Some critters are cannibalistic!
@@ -1027,7 +1125,8 @@ static void monsterMoveOutOfWall(Monster_t const &monster, int monster_id, uint3
     // of i will fail the comparison.
     for (int y = monster.pos.y + 1; y >= (monster.pos.y - 1); y--) {
         for (int x = monster.pos.x - 1; x <= monster.pos.x + 1; x++) {
-            if (dir != 5 && dg.floor[y][x].feature_id <= MAX_OPEN_SPACE && dg.floor[y][x].creature_id != 1) {
+            if (dir != 5 && monsterCanOccupyTile(monster.creature_id, dg.floor[y][x].feature_id) &&
+                dg.floor[y][x].creature_id != 1) {
                 directions[id] = dir;
                 id++;
             }
@@ -1079,6 +1178,31 @@ static void monsterMoveUndead(Creature_t const &creature, int monster_id, uint32
 
     // don't move if it's is not supposed to move!
     if ((creature.movement & config::monsters::move::CM_ATTACK_ONLY) == 0u) {
+        makeMove(monster_id, directions, rcmove);
+    }
+}
+
+static void monsterMoveFleeing(int monster_id, uint32_t &rcmove) {
+    int directions[9];
+    monsterGetMoveDirection(monster_id, directions);
+
+    directions[0] = 10 - directions[0];
+    directions[1] = 10 - directions[1];
+    directions[2] = 10 - directions[2];
+    directions[3] = randomNumber(9);
+    directions[4] = randomNumber(9);
+
+    rcmove |= config::monsters::move::CM_MOVE_NORMAL;
+    makeMove(monster_id, directions, rcmove);
+}
+
+static void monsterMoveAwayFromWater(int monster_id, uint32_t &rcmove) {
+    Monster_t const &monster = monsters[monster_id];
+    Coord_t dry_target = monster.pos;
+    if (monsterFindNearestDryTile(monster.pos, dry_target)) {
+        int directions[9];
+        monsterGetMoveDirectionTo(monster.pos, dry_target, directions);
+        rcmove |= config::monsters::move::CM_MOVE_NORMAL;
         makeMove(monster_id, directions, rcmove);
     }
 }
@@ -1183,7 +1307,35 @@ static void monsterMove(int monster_id, uint32_t &rcmove) {
         return;
     }
 
+    bool trapped_in_lake = dg.floor[monster.pos.y][monster.pos.x].feature_id == TILE_LAKE_WATER &&
+                           !monsterCanEscapeLake(monster);
+    if ((creature.movement & config::monsters::move::CM_DROWNS) != 0u && trapped_in_lake &&
+        randomNumber(100) <= config::monsters::MON_TRAPPED_DROWNING_CHANCE) {
+        if (monster.lit) {
+            printMonsterActionText(monsterNameDescription(creature.name, true), "drowns in the lake.");
+        }
+        dg.floor[monster.pos.y][monster.pos.x].drowned_corpse = true;
+        hack_monptr = monster_id;
+        int killed_creature_id = monsterTakeHit(monster_id, monster.hp + 1);
+        hack_monptr = -1;
+        if (killed_creature_id >= 0) {
+            displayCharacterExperience();
+        }
+        return;
+    }
+
+    if ((creature.movement & config::monsters::move::CM_FEAR_WATER) != 0u &&
+        tileIsWater(dg.floor[monster.pos.y][monster.pos.x].feature_id)) {
+        monsterMoveAwayFromWater(monster_id, rcmove);
+        return;
+    }
+
     if (monsterDoMove(monster_id, rcmove, monster, creature)) {
+        return;
+    }
+
+    if (monsterShouldFlee(monster, creature)) {
+        monsterMoveFleeing(monster_id, rcmove);
         return;
     }
 
@@ -1301,6 +1453,9 @@ static void monsterAttackingUpdate(Monster_t &monster, int monster_id, int moves
             }
             if ((monster.sleep_count == 0) && (monster.stunned_amount == 0)) {
                 monsterMove(monster_id, rcmove);
+                if (monster.hp < 0) {
+                    return;
+                }
             }
         }
 

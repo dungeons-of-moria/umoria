@@ -10,6 +10,10 @@
 static Coord_t doors_tk[100];
 static int door_index;
 
+constexpr int SPELL_LAKE_MAX_RADIUS = 6;
+constexpr int SPELL_LAKE_GRID_SIZE = 2 * SPELL_LAKE_MAX_RADIUS + 1;
+constexpr int WATER_CRITICAL_TILE_SAFETY_RADIUS = 5;
+
 // Returns a Dark/Light floor tile based on dg.current_level, and random number
 static uint8_t dungeonFloorTileForLevel() {
     if (dg.current_level <= randomNumber(25)) {
@@ -160,6 +164,267 @@ static void dungeonPlaceStreamerRock(uint8_t rock_type, int chance_of_treasure) 
     } while (playerMovePosition(dir, coord));
 }
 
+static bool dungeonIsDryFloor(Coord_t coord) {
+    Tile_t const &tile = dg.floor[coord.y][coord.x];
+    return tile.feature_id >= TILE_DARK_FLOOR && tile.feature_id <= TILE_CORR_FLOOR && tile.treasure_id == 0;
+}
+
+static bool dungeonIsCriticalWaterTile(Coord_t coord) {
+    Tile_t const &tile = dg.floor[coord.y][coord.x];
+    if (tile.treasure_id == 0) {
+        return false;
+    }
+
+    uint8_t category_id = game.treasure.list[tile.treasure_id].category_id;
+    return category_id == TV_INVIS_TRAP || category_id == TV_VIS_TRAP || category_id == TV_OPEN_DOOR ||
+           category_id == TV_CLOSED_DOOR || category_id == TV_UP_STAIR || category_id == TV_DOWN_STAIR ||
+           category_id == TV_SECRET_DOOR || category_id == TV_STORE_DOOR;
+}
+
+static bool dungeonHasCriticalTileNear(Coord_t coord) {
+    for (int y = coord.y - WATER_CRITICAL_TILE_SAFETY_RADIUS;
+         y <= coord.y + WATER_CRITICAL_TILE_SAFETY_RADIUS; y++) {
+        for (int x = coord.x - WATER_CRITICAL_TILE_SAFETY_RADIUS;
+             x <= coord.x + WATER_CRITICAL_TILE_SAFETY_RADIUS; x++) {
+            Coord_t at = Coord_t{y, x};
+            if (coordInBounds(at) && dungeonIsCriticalWaterTile(at)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool dungeonCanPlaceWater(Coord_t coord) {
+    Tile_t const &tile = dg.floor[coord.y][coord.x];
+    return (dungeonIsDryFloor(coord) || tileIsWater(tile.feature_id)) && tile.treasure_id == 0 &&
+           (coord.y != py.pos.y || coord.x != py.pos.x) && !dungeonHasCriticalTileNear(coord);
+}
+
+static bool dungeonShouldIncludeWaterBodyTile(Coord_t center, Coord_t coord, int radius_y, int radius_x,
+                                             int max_distance) {
+    int dy = coord.y - center.y;
+    int dx = coord.x - center.x;
+    int distance = dy * dy * radius_x * radius_x + dx * dx * radius_y * radius_y;
+    bool ragged_edge = distance > max_distance * 3 / 4 && randomNumber(4) == 1;
+    return distance <= max_distance && !ragged_edge;
+}
+
+static bool dungeonFindDryFloor(Coord_t &coord) {
+    for (int attempt = 0; attempt < 1000; attempt++) {
+        coord.y = randomNumber(dg.height - 2);
+        coord.x = randomNumber(dg.width - 2);
+
+        if (dungeonIsDryFloor(coord)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void dungeonPlaceWaterBody(Coord_t center, uint8_t water_type, int radius_y, int radius_x) {
+    int max_distance = radius_x * radius_x * radius_y * radius_y;
+    for (int y = center.y - radius_y; y <= center.y + radius_y; y++) {
+        for (int x = center.x - radius_x; x <= center.x + radius_x; x++) {
+            Coord_t at = Coord_t{y, x};
+            if (!coordInBounds(at) || !dungeonCanPlaceWater(at)) {
+                continue;
+            }
+
+            if (dungeonShouldIncludeWaterBodyTile(center, at, radius_y, radius_x, max_distance)) {
+                dg.floor[y][x].feature_id = water_type;
+            }
+        }
+    }
+}
+
+bool dungeonCreateLake(Coord_t center) {
+    if (!coordInBounds(center) || !dungeonCanPlaceWater(center)) {
+        return false;
+    }
+
+    int radius_y = 3 + randomNumber(3);
+    int radius_x = 3 + randomNumber(3);
+    bool remaining[SPELL_LAKE_GRID_SIZE][SPELL_LAKE_GRID_SIZE] = {};
+    uint8_t recede_turns[SPELL_LAKE_GRID_SIZE][SPELL_LAKE_GRID_SIZE] = {};
+    int max_distance = radius_x * radius_x * radius_y * radius_y;
+
+    for (int y = center.y - radius_y; y <= center.y + radius_y; y++) {
+        for (int x = center.x - radius_x; x <= center.x + radius_x; x++) {
+            Coord_t at = Coord_t{y, x};
+            if (!coordInBounds(at) || !dungeonCanPlaceWater(at)) {
+                continue;
+            }
+
+            if (dungeonShouldIncludeWaterBodyTile(center, at, radius_y, radius_x, max_distance)) {
+                int dy = y - center.y;
+                int dx = x - center.x;
+                remaining[dy + radius_y][dx + radius_x] = true;
+            }
+        }
+    }
+
+    int pending_tiles = 0;
+    for (int y = 0; y < SPELL_LAKE_GRID_SIZE; y++) {
+        for (int x = 0; x < SPELL_LAKE_GRID_SIZE; x++) {
+            pending_tiles += remaining[y][x] ? 1 : 0;
+        }
+    }
+
+    for (uint8_t layer = 1; pending_tiles > 0; layer++) {
+        bool next_layer[SPELL_LAKE_GRID_SIZE][SPELL_LAKE_GRID_SIZE];
+        for (int y = 0; y < SPELL_LAKE_GRID_SIZE; y++) {
+            for (int x = 0; x < SPELL_LAKE_GRID_SIZE; x++) {
+                next_layer[y][x] = remaining[y][x];
+            }
+        }
+
+        int removed_tiles = 0;
+        for (int y = 0; y < SPELL_LAKE_GRID_SIZE; y++) {
+            for (int x = 0; x < SPELL_LAKE_GRID_SIZE; x++) {
+                if (!remaining[y][x]) {
+                    continue;
+                }
+
+                bool edge = false;
+                for (int dy = -1; dy <= 1 && !edge; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int neighbor_y = y + dy;
+                        int neighbor_x = x + dx;
+                        if ((dy != 0 || dx != 0) &&
+                            (neighbor_y < 0 || neighbor_y >= SPELL_LAKE_GRID_SIZE || neighbor_x < 0 ||
+                             neighbor_x >= SPELL_LAKE_GRID_SIZE ||
+                             !remaining[neighbor_y][neighbor_x])) {
+                            edge = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (edge) {
+                    recede_turns[y][x] = layer;
+                    next_layer[y][x] = false;
+                    removed_tiles++;
+                }
+            }
+        }
+
+        if (removed_tiles == 0) {
+            return false;
+        }
+
+        pending_tiles -= removed_tiles;
+        for (int y = 0; y < SPELL_LAKE_GRID_SIZE; y++) {
+            for (int x = 0; x < SPELL_LAKE_GRID_SIZE; x++) {
+                remaining[y][x] = next_layer[y][x];
+            }
+        }
+    }
+
+    for (int y = 0; y < SPELL_LAKE_GRID_SIZE; y++) {
+        for (int x = 0; x < SPELL_LAKE_GRID_SIZE; x++) {
+            if (!recede_turns[y][x]) {
+                continue;
+            }
+
+            Coord_t at = Coord_t{center.y + y - radius_y, center.x + x - radius_x};
+            Tile_t &tile = dg.floor[at.y][at.x];
+            if (tile.lake_recede_turns == 0) {
+                tile.submerged_feature_id = tile.feature_id;
+            }
+            tile.feature_id = TILE_LAKE_WATER;
+            if (tile.lake_recede_turns < recede_turns[y][x]) {
+                tile.lake_recede_turns = recede_turns[y][x];
+            }
+            dungeonLiteSpot(at);
+        }
+    }
+
+    return tileIsWater(dg.floor[center.y][center.x].feature_id);
+}
+
+void dungeonRecedeSpellLakes() {
+    for (int y = 0; y < dg.height; y++) {
+        for (int x = 0; x < dg.width; x++) {
+            Tile_t &tile = dg.floor[y][x];
+            if (tile.lake_recede_turns == 0) {
+                continue;
+            }
+
+            if (tile.feature_id != TILE_LAKE_WATER) {
+                tile.lake_recede_turns = 0;
+                tile.submerged_feature_id = 0;
+                continue;
+            }
+
+            if (tile.lake_recede_turns > 1) {
+                tile.lake_recede_turns--;
+                continue;
+            }
+
+            if (tile.creature_id > 1 &&
+                (creatures_list[monsters[tile.creature_id].creature_id].movement &
+                 config::monsters::move::CM_WATER_ONLY) != 0u) {
+                continue;
+            }
+
+            tile.feature_id = tile.submerged_feature_id;
+            tile.lake_recede_turns = 0;
+            tile.submerged_feature_id = 0;
+            dungeonLiteSpot(Coord_t{y, x});
+        }
+    }
+}
+
+static void dungeonPlaceWater() {
+    int streams = randomNumber(4);
+    for (int stream = 0; stream < streams; stream++) {
+        Coord_t coord = Coord_t{0, 0};
+        if (!dungeonFindDryFloor(coord)) {
+            break;
+        }
+
+        int direction = randomNumber(4) * 2;
+        int length = 20 + randomNumber(30);
+        int steps_until_turn = 4 + randomNumber(5);
+        for (int step = 0; step < length && dungeonIsDryFloor(coord) && dungeonCanPlaceWater(coord); step++) {
+            dg.floor[coord.y][coord.x].feature_id = TILE_STREAM_WATER;
+
+            steps_until_turn--;
+            if (steps_until_turn == 0) {
+                if (randomNumber(3) != 1) {
+                    direction += randomNumber(2) == 1 ? -2 : 2;
+                    if (direction < 2) {
+                        direction = 8;
+                    } else if (direction > 8) {
+                        direction = 2;
+                    }
+                }
+                steps_until_turn = 4 + randomNumber(5);
+            }
+
+            if (!playerMovePosition(direction, coord)) {
+                break;
+            }
+        }
+    }
+
+    int water_bodies = randomNumber(4);
+    for (int body = 0; body < water_bodies; body++) {
+        Coord_t center = Coord_t{0, 0};
+        if (!dungeonFindDryFloor(center)) {
+            break;
+        }
+
+        bool lake = randomNumber(3) == 1;
+        int radius_y = lake ? 3 + randomNumber(3) : randomNumber(2);
+        int radius_x = lake ? 3 + randomNumber(3) : randomNumber(2);
+        uint8_t water_type = lake ? TILE_LAKE_WATER : TILE_POOL_WATER;
+        dungeonPlaceWaterBody(center, water_type, radius_y, radius_x);
+    }
+}
+
 static void dungeonPlaceOpenDoor(Coord_t coord) {
     int cur_pos = popt();
     dg.floor[coord.y][coord.x].treasure_id = (uint8_t) cur_pos;
@@ -274,7 +539,8 @@ static void dungeonPlaceStairs(int stair_type, int number, int walls) {
 
                 do {
                     do {
-                        if (dg.floor[coord1.y][coord1.x].feature_id <= MAX_OPEN_SPACE && dg.floor[coord1.y][coord1.x].treasure_id == 0 && coordWallsNextTo(coord1) >= walls) {
+                        if (tileIsOpenSpace(dg.floor[coord1.y][coord1.x].feature_id) &&
+                            dg.floor[coord1.y][coord1.x].treasure_id == 0 && coordWallsNextTo(coord1) >= walls) {
                             placed = true;
                             if (stair_type == 1) {
                                 dungeonPlaceUpStairs(coord1);
@@ -972,7 +1238,7 @@ static void dungeonNewSpot(Coord_t &coord) {
         position.y = (int32_t) randomNumber(dg.height - 2);
         position.x = (int32_t) randomNumber(dg.width - 2);
         tile = &dg.floor[position.y][position.x];
-    } while (tile->feature_id >= MIN_CLOSED_SPACE || tile->creature_id != 0 || tile->treasure_id != 0);
+    } while (tileIsClosedSpace(tile->feature_id) || tile->creature_id != 0 || tile->treasure_id != 0);
 
     coord.y = position.y;
     coord.x = position.x;
@@ -1092,13 +1358,16 @@ static void dungeonGenerate() {
     py.pos.y = coord.y;
     py.pos.x = coord.x;
 
+    dungeonAllocateAndPlaceObject(setFloors, 1, randomNumber(alloc_level));
+    dungeonPlaceWater();
     monsterPlaceNewWithinDistance((randomNumber(8) + config::monsters::MON_MIN_PER_LEVEL + alloc_level), 0, true);
     dungeonAllocateAndPlaceObject(setCorridors, 3, randomNumber(alloc_level));
-    dungeonAllocateAndPlaceObject(setRooms, 5, randomNumberNormalDistribution(config::dungeon::objects::LEVEL_OBJECTS_PER_ROOM, 3));
-    dungeonAllocateAndPlaceObject(setFloors, 5, randomNumberNormalDistribution(config::dungeon::objects::LEVEL_OBJECTS_PER_CORRIDOR, 3));
-    dungeonAllocateAndPlaceObject(setFloors, 4, randomNumberNormalDistribution(config::dungeon::objects::LEVEL_TOTAL_GOLD_AND_GEMS, 3));
-    dungeonAllocateAndPlaceObject(setFloors, 1, randomNumber(alloc_level));
-
+    dungeonAllocateAndPlaceObject(setRooms, 5,
+                                  randomNumberNormalDistribution(config::dungeon::objects::LEVEL_OBJECTS_PER_ROOM, 3));
+    dungeonAllocateAndPlaceObject(
+        setFloors, 5, randomNumberNormalDistribution(config::dungeon::objects::LEVEL_OBJECTS_PER_CORRIDOR, 3));
+    dungeonAllocateAndPlaceObject(
+        setFloors, 4, randomNumberNormalDistribution(config::dungeon::objects::LEVEL_TOTAL_GOLD_AND_GEMS, 3));
     if (dg.current_level >= config::monsters::MON_ENDGAME_LEVEL) {
         monsterPlaceWinning();
     }

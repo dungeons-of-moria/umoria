@@ -114,7 +114,8 @@ void playerTeleport(int new_distance) {
             location.y += (py.pos.y - location.y) / 2;
             location.x += (py.pos.x - location.x) / 2;
         }
-    } while (dg.floor[location.y][location.x].feature_id >= MIN_CLOSED_SPACE || dg.floor[location.y][location.x].creature_id >= 2);
+    } while (tileIsClosedSpace(dg.floor[location.y][location.x].feature_id) ||
+             dg.floor[location.y][location.x].creature_id >= 2);
 
     dungeonMoveCreatureRecord(py.pos, location);
 
@@ -456,7 +457,7 @@ static void playerRecalculateBonusesFromInventory() {
 }
 
 static void playerRecalculateSustainStatsFromInventory() {
-    for (int i = PlayerEquipment::Wield; i < PlayerEquipment::Light; i++) {
+    for (int i = PlayerEquipment::Wield; i <= PlayerEquipment::Light; i++) {
         if ((py.inventory[i].flags & config::treasure::flags::TR_SUST_STAT) == 0u) {
             continue;
         }
@@ -891,7 +892,7 @@ void playerGainSpells() {
     spell_flag &= ~py.flags.spells_learnt;
 
     int spell_id = 0;
-    int spell_bank[31];
+    int spell_bank[32];
     uint32_t mask = 0x1;
 
     for (int i = 0; spell_flag != 0u; mask <<= 1, i++) {
@@ -927,11 +928,11 @@ void playerGainSpells() {
             if (c >= 0 && c < spell_id && c < 22) {
                 new_spells--;
 
-                py.flags.spells_learnt |= 1L << spell_bank[c];
+                py.flags.spells_learnt |= (uint32_t{1} << spell_bank[c]);
                 py.flags.spells_learned_order[last_known] = (uint8_t) spell_bank[c];
                 last_known++;
 
-                for (; c <= spell_id - 1; c++) {
+                for (; c < spell_id - 1; c++) {
                     spell_bank[c] = spell_bank[c + 1];
                 }
 
@@ -949,7 +950,7 @@ void playerGainSpells() {
         // pick a prayer at random
         while (new_spells != 0) {
             int id = randomNumber(spell_id) - 1;
-            py.flags.spells_learnt |= 1L << spell_bank[id];
+            py.flags.spells_learnt |= (uint32_t{1} << spell_bank[id]);
             py.flags.spells_learned_order[last_known] = (uint8_t) spell_bank[id];
             last_known++;
 
@@ -957,7 +958,7 @@ void playerGainSpells() {
             (void) snprintf(tmp_str, MORIA_MESSAGE_SIZE, "You have learned the prayer of %s.", spell_names[spell_bank[id] + offset]);
             printMessage(tmp_str);
 
-            for (; id <= spell_id - 1; id++) {
+            for (; id < spell_id - 1; id++) {
                 spell_bank[id] = spell_bank[id + 1];
             }
 
@@ -1526,7 +1527,7 @@ static int rememberForgottenSpells(Spell_t *msp_ptr, int allowed_spells, int new
         if (order_id == 99) {
             mask = 0x0;
         } else {
-            mask = (uint32_t) (1L << order_id);
+            mask = (uint32_t{1} << order_id);
         }
 
         if ((mask & py.flags.spells_forgotten) != 0u) {
@@ -1550,7 +1551,10 @@ static int rememberForgottenSpells(Spell_t *msp_ptr, int allowed_spells, int new
 // determine which spells player can learn must check all spells here,
 // in gain_spell() we actually check if the books are present
 static int learnableSpells(Spell_t *msp_ptr, int new_spells) {
-    auto spell_flag = (uint32_t) (0x7FFFFFFFL & ~py.flags.spells_learnt);
+    uint32_t spell_mask = classes[py.misc.class_id].class_to_use_mage_spells == config::spells::SPELL_TYPE_MAGE
+                              ? 0xFFFFFFFFu
+                              : 0x7FFFFFFFu;
+    auto spell_flag = spell_mask & ~py.flags.spells_learnt;
 
     int id = 0;
     uint32_t mask = 0x1;
@@ -1586,7 +1590,7 @@ static void forgetSpells(int new_spells, const char *p, int offset) {
         if (order_id == 99) {
             mask = 0x0;
         } else {
-            mask = (uint32_t) (1L << order_id);
+            mask = (uint32_t{1} << order_id);
         }
 
         if ((mask & py.flags.spells_learnt) != 0u) {

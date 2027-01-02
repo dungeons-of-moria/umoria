@@ -5,6 +5,19 @@ Tracking all changes since the 5.6.0 release.
 
 ## HEAD
 
+* Use numpad or arrow keys for movement; remove the roguelike command keymap.
+
+### Moria 5.0 inspired additions
+
+Inspired by Robert Alan Koeneke's planned features for the unrealized Moria 5.0:
+
+* Generate winding streams, small pools, and larger lakes; confine Water Spirits and Water Elementals to water tiles.
+* Keep generated and spell-created water out of secret-wall terrain, off occupied critical tiles, and outside a five-tile radius (including diagonals) around stairs, doors, and traps.
+* Add water-related equipment rust: boots can rust in streams and pools; boots, armor, and gloves can rust in lakes, each with a 5% chance per step.
+* Make fire bolts and balls fizzle when cast from water, reduce incoming fire damage to one third while the player is in water, and preserve water terrain under area spells and effects.
+* Add water-averse Orcs and drownable trolls and giants; trapped susceptible creatures can drown, and monsters can flee when badly outmatched.
+* Add the level-31 Mage spell Create Lake, with randomized water around the monster hit and a 50% chance to drown susceptible targets; spell-created lakes recede by one rim per turn and reveal drowned remains.
+* Add light-bearing Orbs of Hearthfire, Dread, and True Sight, plus the trident, war hammer, barbed spear, and Pearl of the Deep.
 * Fix out-of-bounds compile error in `/src/game_save.cpp` (Line 810).
 
 

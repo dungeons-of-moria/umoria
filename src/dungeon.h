@@ -76,6 +76,8 @@ void dungeonPlaceGold(Coord_t const &coord);
 void dungeonPlaceRandomObjectAt(Coord_t const &coord, bool must_be_small);
 void dungeonAllocateAndPlaceObject(bool (*set_function)(int), int object_type, int number);
 void dungeonPlaceRandomObjectNear(Coord_t coord, int tries);
+bool dungeonCreateLake(Coord_t center);
+void dungeonRecedeSpellLakes();
 
 void dungeonMoveCreatureRecord(Coord_t const &from, Coord_t const &to);
 void dungeonLightRoom(Coord_t const &coord);

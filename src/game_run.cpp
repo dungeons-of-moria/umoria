@@ -25,11 +25,7 @@ static void dungeonGoDownLevel();
 static void dungeonJamDoor();
 static void inventoryRefillLamp();
 
-void startMoria(uint32_t seed, bool start_new_game, bool roguelike_keys) {
-    // Start the game with Roguelike keys (disabled by default)
-    // NOTE: this will be overridden by the game save file.
-    config::options::use_roguelike_keys = roguelike_keys;
-
+void startMoria(uint32_t seed, bool start_new_game) {
     priceAdjust();
 
     // Show the game splash screen
@@ -207,7 +203,9 @@ static void initializeTreasureLevels() {
     }
 
     for (int i = 0; i < MAX_DUNGEON_OBJECTS; i++) {
-        treasure_levels[game_objects[i].depth_first_found]++;
+        int object_id =
+            (i < LEGACY_DUNGEON_OBJECTS) ? i : FIRST_ADDED_DUNGEON_OBJECT + i - LEGACY_DUNGEON_OBJECTS;
+        treasure_levels[game_objects[object_id].depth_first_found]++;
     }
 
     for (int i = 1; i <= TREASURE_MAX_LEVELS; i++) {
@@ -223,10 +221,12 @@ static void initializeTreasureLevels() {
     }
 
     for (int i = 0; i < MAX_DUNGEON_OBJECTS; i++) {
-        int level = game_objects[i].depth_first_found;
-        int object_id = treasure_levels[level] - indexes[level];
+        int object_id =
+            (i < LEGACY_DUNGEON_OBJECTS) ? i : FIRST_ADDED_DUNGEON_OBJECT + i - LEGACY_DUNGEON_OBJECTS;
+        int level = game_objects[object_id].depth_first_found;
+        int sorted_index = treasure_levels[level] - indexes[level];
 
-        sorted_objects[object_id] = (int16_t) i;
+        sorted_objects[sorted_index] = (int16_t) object_id;
 
         indexes[level]++;
     }
@@ -1055,8 +1055,7 @@ static void executeInputCommands(char &command, int &find_count) {
 
             // Get a count for a command.
             int repeat_count = 0;
-            if ((config::options::use_roguelike_keys && last_input_command >= '0' && last_input_command <= '9') ||
-                (!config::options::use_roguelike_keys && last_input_command == '#')) {
+            if (last_input_command == '#') {
                 repeat_count = getCommandRepeatCount(last_input_command);
             }
 
@@ -1069,9 +1068,7 @@ static void executeInputCommands(char &command, int &find_count) {
             panelMoveCursor(py.pos);
 
             // Commands are always converted to rogue form. -CJS-
-            if (!config::options::use_roguelike_keys) {
-                last_input_command = originalCommands(last_input_command);
-            }
+            last_input_command = originalCommands(last_input_command);
 
             if (repeat_count > 0) {
                 if (!validCountCommand(last_input_command)) {
@@ -1458,11 +1455,7 @@ static void commandSaveAndExit() {
     if (game.total_winner) {
         printMessage("You are a Total Winner,  your character must be retired.");
 
-        if (config::options::use_roguelike_keys) {
-            printMessage("Use 'Q' to when you are ready to quit.");
-        } else {
-            printMessage("Use <Control>-K when you are ready to quit.");
-        }
+        printMessage("Use <Control>-K when you are ready to quit.");
     } else {
         (void) strcpy(game.character_died_from, "(saved)");
         printMessage("Saving game...");
@@ -1584,11 +1577,7 @@ static void doWizardCommands(char command) {
             break;
         case '\\':
             // Display wizard help
-            if (config::options::use_roguelike_keys) {
-                displayTextHelpFile(config::files::help_roguelike_wizard);
-            } else {
-                displayTextHelpFile(config::files::help_wizard);
-            }
+            displayTextHelpFile(config::files::help_wizard);
             break;
         case CTRL_KEY('I'):
             // Identify an item
@@ -1625,11 +1614,7 @@ static void doWizardCommands(char command) {
             wizardCreateObjects();
             break;
         default:
-            if (config::options::use_roguelike_keys) {
-                putStringClearToEOL("Type '?' or '\\' for help.", Coord_t{0, 0});
-            } else {
-                putStringClearToEOL("Type '?' or ^H for help.", Coord_t{0, 0});
-            }
+            putStringClearToEOL("Type '?' or ^H for help.", Coord_t{0, 0});
     }
 }
 
@@ -1744,11 +1729,7 @@ static void doCommand(char command) {
             dungeonGoDownLevel();
             break;
         case '?': // (?) help with commands
-            if (config::options::use_roguelike_keys) {
-                displayTextHelpFile(config::files::help_roguelike);
-            } else {
-                displayTextHelpFile(config::files::help);
-            }
+            displayTextHelpFile(config::files::help);
             game.player_free_turn = true;
             break;
         case 'f': // (f)orce    (B)ash
@@ -2321,6 +2302,7 @@ static void playDungeon() {
     do {
         // Increment turn counter
         dg.game_turn++;
+        dungeonRecedeSpellLakes();
 
         // turn over the store contents every, say, 1000 turns
         if (dg.current_level != 0 && dg.game_turn % 1000 == 0) {

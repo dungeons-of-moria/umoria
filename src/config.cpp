@@ -16,8 +16,6 @@ namespace config {
         const std::string versions_history = "data/versions.txt";
         const std::string help = "data/help.txt";
         const std::string help_wizard = "data/help_wizard.txt";
-        const std::string help_roguelike = "data/rl_help.txt";
-        const std::string help_roguelike_wizard = "data/rl_help_wizard.txt";
         const std::string death_tomb = "data/death_tomb.txt";
         const std::string death_royal = "data/death_royal.txt";
         const std::string scores = "scores.dat";
@@ -34,7 +32,6 @@ namespace config {
         bool run_print_self = false;         // Stop running when the map shifts
         bool highlight_seams = false;        // Highlight magma and quartz veins
         bool prompt_to_pickup = false;       // Prompt to pick something up
-        bool use_roguelike_keys = false;     // Use classic Roguelike keys
         bool show_inventory_weights = false; // Display weights in inventory
         bool error_beep_sound = true;        // Beep for invalid characters
     } // namespace options
@@ -166,6 +163,8 @@ namespace config {
         const uint8_t MON_ENDGAME_LEVEL = 50;             // Level where winning creatures begin
         const uint8_t MON_SUMMONED_LEVEL_ADJUST = 2;      // Adjust level of summoned creatures
         const uint8_t MON_PLAYER_EXP_DRAINED_PER_HIT = 2; // Percent of player exp drained per hit
+        const uint8_t MON_WATER_DROWNING_CHANCE = 50;
+        const uint8_t MON_TRAPPED_DROWNING_CHANCE = 10;
         const uint8_t MON_MIN_INDEX_ID = 2;               // Minimum index in m_list (1 = py, 0 = no mon)
         const uint8_t SCARE_MONSTER = 99;
 
@@ -180,6 +179,8 @@ namespace config {
             const uint32_t CM_20_RANDOM = 0x00000008L;
             const uint32_t CM_40_RANDOM = 0x00000010L;
             const uint32_t CM_75_RANDOM = 0x00000020L;
+            const uint32_t CM_FEAR_WATER = 0x00000100L;
+            const uint32_t CM_DROWNS = 0x00000200L;
 
             const uint32_t CM_SPECIAL = 0x003F0000L;
             const uint32_t CM_INVISIBLE = 0x00010000L;
@@ -188,6 +189,7 @@ namespace config {
             const uint32_t CM_EATS_OTHER = 0x00080000L;
             const uint32_t CM_PICKS_UP = 0x00100000L;
             const uint32_t CM_MULTIPLY = 0x00200000L;
+            const uint32_t CM_WATER_ONLY = 0x00400000L;
 
             const uint32_t CM_SMALL_OBJ = 0x00800000L;
             const uint32_t CM_CARRY_OBJ = 0x01000000L;
@@ -325,7 +327,7 @@ namespace config {
 
         // offsets to spell names in spell_names[] array
         const uint8_t NAME_OFFSET_SPELLS = 0;
-        const uint8_t NAME_OFFSET_PRAYERS = 31;
+        const uint8_t NAME_OFFSET_PRAYERS = 32;
     } // namespace spells
 
     namespace stores {

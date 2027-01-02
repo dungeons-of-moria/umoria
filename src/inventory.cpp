@@ -10,7 +10,7 @@
 uint32_t inventoryCollectAllItemFlags() {
     uint32_t flags = 0;
 
-    for (int i = PlayerEquipment::Wield; i < PlayerEquipment::Light; i++) {
+    for (int i = PlayerEquipment::Wield; i <= PlayerEquipment::Light; i++) {
         flags |= py.inventory[i].flags;
     }
 
@@ -444,6 +444,32 @@ static bool damageMinusAC(uint32_t typ_dam) {
     return minus;
 }
 
+void inventoryRustEquipment(bool deep_water) {
+    uint8_t item_ids[] = {PlayerEquipment::Feet, PlayerEquipment::Body, PlayerEquipment::Hands};
+    int item_count = deep_water ? 3 : 1;
+    bool damaged = false;
+
+    for (int i = 0; i < item_count; i++) {
+        Inventory_t &item = py.inventory[item_ids[i]];
+        if (item.category_id == TV_NOTHING || item.ac + item.to_ac <= 0 || randomNumber(100) > 5) {
+            continue;
+        }
+
+        item.to_ac--;
+
+        obj_desc_t description = {'\0'};
+        obj_desc_t message = {'\0'};
+        itemDescription(description, item, false);
+        (void) snprintf(message, MORIA_OBJ_DESC_SIZE, "Your %s is rusted by the water.", description);
+        printMessage(message);
+        damaged = true;
+    }
+
+    if (damaged) {
+        playerRecalculateBonuses();
+    }
+}
+
 // Functions to emulate the original Pascal sets
 bool setNull(Inventory_t *item) {
     (void) item; // silence warnings
@@ -584,6 +610,10 @@ void damagePoisonedGas(int damage, const char *creature_name) {
 
 // Burn the fool up. -RAK-
 void damageFire(int damage, const char *creature_name) {
+    if (tileIsWater(dg.floor[py.pos.y][py.pos.x].feature_id)) {
+        damage /= 3;
+    }
+
     if (py.flags.resistant_to_fire) {
         damage = damage / 3;
     }

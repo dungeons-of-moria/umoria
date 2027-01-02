@@ -15,8 +15,6 @@ namespace config {
         extern const std::string versions_history;
         extern const std::string help;
         extern const std::string help_wizard;
-        extern const std::string help_roguelike;
-        extern const std::string help_roguelike_wizard;
         extern const std::string death_tomb;
         extern const std::string death_royal;
         extern const std::string scores;
@@ -32,7 +30,6 @@ namespace config {
         extern bool run_print_self;
         extern bool highlight_seams;
         extern bool prompt_to_pickup;
-        extern bool use_roguelike_keys;
         extern bool show_inventory_weights;
         extern bool error_beep_sound;
     }
@@ -156,6 +153,8 @@ namespace config {
         extern const uint8_t MON_ENDGAME_LEVEL;
         extern const uint8_t MON_SUMMONED_LEVEL_ADJUST;
         extern const uint8_t MON_PLAYER_EXP_DRAINED_PER_HIT;
+        extern const uint8_t MON_WATER_DROWNING_CHANCE;
+        extern const uint8_t MON_TRAPPED_DROWNING_CHANCE;
         extern const uint8_t MON_MIN_INDEX_ID;
         extern const uint8_t SCARE_MONSTER;
 
@@ -170,6 +169,9 @@ namespace config {
             extern const uint32_t CM_40_RANDOM;
             extern const uint32_t CM_75_RANDOM;
 
+            extern const uint32_t CM_FEAR_WATER;
+            extern const uint32_t CM_DROWNS;
+
             extern const uint32_t CM_SPECIAL;
             extern const uint32_t CM_INVISIBLE;
             extern const uint32_t CM_OPEN_DOOR;
@@ -177,6 +179,7 @@ namespace config {
             extern const uint32_t CM_EATS_OTHER;
             extern const uint32_t CM_PICKS_UP;
             extern const uint32_t CM_MULTIPLY;
+            extern const uint32_t CM_WATER_ONLY;
 
             extern const uint32_t CM_SMALL_OBJ;
             extern const uint32_t CM_CARRY_OBJ;

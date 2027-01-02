@@ -286,7 +286,7 @@ int16_t class_level_adj[PLAYER_MAX_CLASSES][CLASS_MAX_LEVEL_ADJUST] = {
 // Warriors don't have spells, so there is no entry for them.
 // Note that this means you must always subtract one from the
 // py.misc.class_id before indexing into magic_spells[].
-Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][31] = {
+Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][32] = {
     {
         // Mage
         {  1,  1, 22,   1},
@@ -320,6 +320,7 @@ Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][31] = {
         { 29, 18, 65,  88},
         { 33, 21, 80, 125},
         { 37, 25, 95, 200},
+        { 31, 17, 75, 120},
     },
     {
         // Priest
@@ -354,6 +355,7 @@ Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][31] = {
         { 25, 20, 70,  75},
         { 33, 24, 90, 125},
         { 39, 32, 80, 200},
+        { 99, 99,  0,   0},
     },
     {
         // Rogue
@@ -378,6 +380,7 @@ Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][31] = {
         { 99, 99,  0,   0},
         { 99, 99,  0,   0},
         { 29, 18, 99,  19},
+        { 99, 99,  0,   0},
         { 99, 99,  0,   0},
         { 99, 99,  0,   0},
         { 99, 99,  0,   0},
@@ -422,6 +425,7 @@ Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][31] = {
         { 35, 25, 80,  50},
         { 37, 30, 95, 100},
         { 99, 99,  0,   0},
+        { 99, 99,  0,   0},
     },
     {
         // Paladin
@@ -456,10 +460,11 @@ Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][31] = {
         { 35, 32, 70,  38},
         { 37, 36, 90,  50},
         { 39, 38, 90, 100},
+        { 99, 99,  0,   0},
     }
 };
 
-const char *spell_names[62] = {
+const char *spell_names[63] = {
     // Mage Spells
     "Magic Missile", "Detect Monsters", "Phase Door", "Light Area",
     "Cure Light Wounds", "Find Hidden Traps/Doors", "Stinking Cloud",
@@ -468,9 +473,9 @@ const char *spell_names[62] = {
     "Turn Stone to Mud", "Create Food", "Recharge Item I", "Sleep II",
     "Polymorph Other", "Identify", "Sleep III", "Fire Bolt", "Slow Monster",
     "Frost Ball", "Recharge Item II", "Teleport Other", "Haste Self",
-    "Fire Ball", "Word of Destruction", "Genocide",
+    "Fire Ball", "Word of Destruction", "Genocide", "Create Lake",
 
-    // Priest Spells, start at index 31
+    // Priest Spells, start at index 32
     "Detect Evil", "Cure Light Wounds", "Bless", "Remove Fear", "Call Light",
     "Find Traps", "Detect Doors/Stairs", "Slow Poison", "Blind Creature",
     "Portal", "Cure Medium Wounds", "Chant", "Sanctuary", "Create Food",

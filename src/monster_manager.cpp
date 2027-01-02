@@ -27,8 +27,22 @@ static int popm() {
     return next_free_monster_id++;
 }
 
+bool monsterCanOccupyTile(int creature_id, uint8_t feature_id) {
+    if (!tileIsOpenSpace(feature_id)) {
+        return false;
+    }
+
+    uint32_t movement = creatures_list[creature_id].movement;
+    return ((movement & config::monsters::move::CM_WATER_ONLY) == 0u || tileIsWater(feature_id)) &&
+           ((movement & config::monsters::move::CM_FEAR_WATER) == 0u || !tileIsWater(feature_id));
+}
+
 // Places a monster at given location -RAK-
 bool monsterPlaceNew(Coord_t coord, int creature_id, bool sleeping) {
+    if (!monsterCanOccupyTile(creature_id, dg.floor[coord.y][coord.x].feature_id)) {
+        return false;
+    }
+
     int monster_id = popm();
 
     // Check for case where could not allocate space for the monster
@@ -75,18 +89,17 @@ void monsterPlaceWinning() {
         return;
     }
 
+    int creature_id = randomNumber(config::monsters::MON_ENDGAME_MONSTERS) - 1 + monster_levels[MON_MAX_LEVELS];
     Coord_t coord = Coord_t{0, 0};
 
     do {
         coord.y = randomNumber(dg.height - 2);
         coord.x = randomNumber(dg.width - 2);
-    } while (dg.floor[coord.y][coord.x].feature_id >= MIN_CLOSED_SPACE ||           //
+    } while (!monsterCanOccupyTile(creature_id, dg.floor[coord.y][coord.x].feature_id) || //
              dg.floor[coord.y][coord.x].creature_id != 0 ||                         //
              dg.floor[coord.y][coord.x].treasure_id != 0 ||                         //
              coordDistanceBetween(coord, py.pos) <= config::monsters::MON_MAX_SIGHT //
     );
-
-    int creature_id = randomNumber(config::monsters::MON_ENDGAME_MONSTERS) - 1 + monster_levels[MON_MAX_LEVELS];
 
     // TODO: duplicate code -MRC-
     // The following code is now exactly the same as monsterPlaceNew() except here
@@ -164,25 +177,30 @@ void monsterPlaceNewWithinDistance(int number, int distance_from_source, bool sl
     Coord_t position = Coord_t{0, 0};
 
     for (int i = 0; i < number; i++) {
-        do {
+        int creature_id = monsterGetOneSuitableForLevel(dg.current_level);
+        bool placed = false;
+        for (int attempt = 0; attempt < 1000; attempt++) {
             position.y = randomNumber(dg.height - 2);
             position.x = randomNumber(dg.width - 2);
-        } while (dg.floor[position.y][position.x].feature_id >= MIN_CLOSED_SPACE || //
-                 dg.floor[position.y][position.x].creature_id != 0 ||               //
-                 coordDistanceBetween(position, py.pos) <= distance_from_source     //
-        );
+            if (!monsterCanOccupyTile(creature_id, dg.floor[position.y][position.x].feature_id) ||
+                dg.floor[position.y][position.x].creature_id != 0 ||
+                dg.floor[position.y][position.x].treasure_id != 0 ||
+                coordDistanceBetween(position, py.pos) <= distance_from_source) {
+                continue;
+            }
 
-        int l = monsterGetOneSuitableForLevel(dg.current_level);
+            // Dragons are always created sleeping here, to give the player a sporting chance.
+            if (creatures_list[creature_id].sprite == 'd' || creatures_list[creature_id].sprite == 'D') {
+                sleeping = true;
+            }
 
-        // Dragons are always created sleeping here,
-        // so as to give the player a sporting chance.
-        if (creatures_list[l].sprite == 'd' || creatures_list[l].sprite == 'D') {
-            sleeping = true;
+            placed = monsterPlaceNew(position, creature_id, sleeping);
+            break;
         }
 
-        // Place_monster() should always return true here.
-        // It does not matter if it fails though.
-        (void) monsterPlaceNew(position, l, sleeping);
+        if (!placed) {
+            continue;
+        }
     }
 }
 
@@ -196,7 +214,8 @@ static bool placeMonsterAdjacentTo(int monster_id, Coord_t &coord, bool slp) {
         position.x = coord.x - 2 + randomNumber(3);
 
         if (coordInBounds(position)) {
-            if (dg.floor[position.y][position.x].feature_id <= MAX_OPEN_SPACE && dg.floor[position.y][position.x].creature_id == 0) {
+            if (monsterCanOccupyTile(monster_id, dg.floor[position.y][position.x].feature_id) &&
+                dg.floor[position.y][position.x].creature_id == 0) {
                 // Place_monster() should always return true here.
                 if (!monsterPlaceNew(position, monster_id, slp)) {
                     return false;

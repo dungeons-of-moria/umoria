@@ -41,7 +41,7 @@ static bool playerCanPray(int &item_pos_begin, int &item_pos_end) {
     return true;
 }
 
-// names based on spell_names[62] in data_player.cpp
+// names based on spell_names[63] in data_player.cpp
 enum class PriestSpellTypes {
     DetectEvil = 1,
     CureLightWounds,
@@ -241,10 +241,10 @@ void pray() {
         playerRecitePrayer(choice);
 
         if (!game.player_free_turn) {
-            if ((py.flags.spells_worked & (1L << choice)) == 0) {
+            if ((py.flags.spells_worked & (uint32_t{1} << choice)) == 0) {
                 py.misc.exp += spell.exp_gain_for_learning << 2;
                 displayCharacterExperience();
-                py.flags.spells_worked |= (1L << choice);
+                py.flags.spells_worked |= (uint32_t{1} << choice);
             }
         }
     }

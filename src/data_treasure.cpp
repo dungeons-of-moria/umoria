@@ -60,7 +60,7 @@
 
 // Object list (All objects must be defined here)
 
-// Dungeon items from 0 to MAX_DUNGEON_OBJECTS
+// Dungeon items consist of the legacy range and appended additions.
 DungeonObject_t game_objects[MAX_OBJECTS_IN_GAME] = {
     {"Poison",                          0x00000001L, TV_FOOD,        ',', 500,  0,    64,  1, 1,    0,  0, 0,   0, {0, 0}, 7}, // 0
     {"Blindness",                       0x00000002L, TV_FOOD,        ',', 500,  0,    65,  1, 1,    0,  0, 0,   0, {0, 0}, 9}, // 1
@@ -387,7 +387,7 @@ DungeonObject_t game_objects[MAX_OBJECTS_IN_GAME] = {
     {"[Beginners-Magick]",              0x0000007FL, TV_MAGIC_BOOK,   '?', 0,    25,   64,  1, 30, 0, 0, 0, 0, {1, 1}, 40}, // 318
     {"[Magick I]",                      0x0000FF80L, TV_MAGIC_BOOK,   '?', 0,    100,  65,  1, 30, 0, 0, 0, 0, {1, 1}, 40}, // 319
     {"[Magick II]",                     0x00FF0000L, TV_MAGIC_BOOK,   '?', 0,    400,  66,  1, 30, 0, 0, 0, 0, {1, 1}, 40}, // 320
-    {"[The Mages' Guide to Power]",     0x7F000000L, TV_MAGIC_BOOK,   '?', 0,    800,  67,  1, 30, 0, 0, 0, 0, {1, 1}, 40}, // 321
+    {"[The Mages' Guide to Power]",     0xFF000000L, TV_MAGIC_BOOK,   '?', 0,    800,  67,  1, 30, 0, 0, 0, 0, {1, 1}, 40}, // 321
     {"[Beginners Handbook]",            0x000000FFL, TV_PRAYER_BOOK,  '?', 0,    25,   64,  1, 30, 0, 0, 0, 0, {1, 1}, 40}, // 322
     {"[Words of Wisdom]",               0x0000FF00L, TV_PRAYER_BOOK,  '?', 0,    100,  65,  1, 30, 0, 0, 0, 0, {1, 1}, 40}, // 323
     {"[Chants and Blessings]",          0x01FF0000L, TV_PRAYER_BOOK,  '?', 0,    400,  66,  1, 30, 0, 0, 0, 0, {1, 1}, 40}, // 324
@@ -519,6 +519,15 @@ DungeonObject_t game_objects[MAX_OBJECTS_IN_GAME] = {
     // these next two are needed only for the names
     {"& ruined chest",                0x00000000L, TV_CHEST,    '&', 0, 0, 0, 1, 250, 0, 0, 0, 0, {0, 0}, 0}, // 418
     {"",                              0x00000000L, TV_NOTHING,  ' ', 0, 0, 0, 0,   0, 0, 0, 0, 0, {0, 0}, 0}, // 419
+
+    // New dungeon finds. These are appended to preserve existing save-file item ids.
+    {"& Orb of Hearthfire",           0x00080000L, TV_LIGHT,     '*', 9000, 1800, 197, 1, 50, 0, 0, 0, 0, {0, 0}, 18}, // 420
+    {"& Orb of Dread",                0x00000200L, TV_LIGHT,     '*', 9000, 1400, 199, 1, 50, 0, 0, 0, 0, {0, 0}, 20}, // 421
+    {"& Orb of True Sight",           0x01000000L, TV_LIGHT,     '*', 9000, 2200, 201, 1, 50, 0, 0, 0, 0, {0, 0}, 24}, // 422
+    {"& Trident",                     0x00000000L, TV_POLEARM,   '/', 0, 180,  14, 1, 120, 0, 0, 0, 0, {2, 5}, 12}, // 423
+    {"& War Hammer",                  0x00000000L, TV_HAFTED,    '\\', 0, 240,  15, 1, 160, 0, 0, 0, 0, {3, 4}, 18}, // 424
+    {"& Barbed Spear",                0x00000000L, TV_POLEARM,   '/', 0, 300,  16, 1, 110, 0, 0, 0, 0, {2, 6}, 22}, // 425
+    {"& Pearl of the Deep",           0x00000000L, TV_MISC,      '*', 0, 650,  14, 1, 5,   0, 0, 0, 0, {0, 0}, 16}, // 426
 };
 
 const char *special_item_names[SpecialNameIds::SN_ARRAY_SIZE] = {

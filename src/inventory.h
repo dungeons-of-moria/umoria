@@ -92,6 +92,7 @@ bool inventoryItemStackable(Inventory_t const &item);
 
 bool inventoryItemIsCursed(const Inventory_t &item);
 void inventoryItemRemoveCurse(Inventory_t &item);
+void inventoryRustEquipment(bool deep_water);
 
 bool setNull(Inventory_t *item);
 bool setFrostDestroyableItems(Inventory_t *item);

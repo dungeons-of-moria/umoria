@@ -40,7 +40,7 @@ bool los(Coord_t from, Coord_t to) {
         }
 
         for (int yy = from.y + 1; yy < to.y; yy++) {
-            if (dg.floor[yy][from.x].feature_id >= MIN_CLOSED_SPACE) {
+            if (tileIsClosedSpace(dg.floor[yy][from.x].feature_id)) {
                 return false;
             }
         }
@@ -56,7 +56,7 @@ bool los(Coord_t from, Coord_t to) {
         }
 
         for (int xx = from.x + 1; xx < to.x; xx++) {
-            if (dg.floor[from.y][xx].feature_id >= MIN_CLOSED_SPACE) {
+            if (tileIsClosedSpace(dg.floor[from.y][xx].feature_id)) {
                 return false;
             }
         }
@@ -109,7 +109,7 @@ bool los(Coord_t from, Coord_t to) {
             }
 
             while ((to.x - xx) != 0) {
-                if (dg.floor[yy][xx].feature_id >= MIN_CLOSED_SPACE) {
+                if (tileIsClosedSpace(dg.floor[yy][xx].feature_id)) {
                     return false;
                 }
 
@@ -119,7 +119,7 @@ bool los(Coord_t from, Coord_t to) {
                     xx += x_sign;
                 } else if (dy > scale_half) {
                     yy += y_sign;
-                    if (dg.floor[yy][xx].feature_id >= MIN_CLOSED_SPACE) {
+                    if (tileIsClosedSpace(dg.floor[yy][xx].feature_id)) {
                         return false;
                     }
                     xx += x_sign;
@@ -150,7 +150,7 @@ bool los(Coord_t from, Coord_t to) {
         }
 
         while ((to.y - yy) != 0) {
-            if (dg.floor[yy][xx].feature_id >= MIN_CLOSED_SPACE) {
+            if (tileIsClosedSpace(dg.floor[yy][xx].feature_id)) {
                 return false;
             }
 
@@ -160,7 +160,7 @@ bool los(Coord_t from, Coord_t to) {
                 yy += y_sign;
             } else if (dx > scale_half) {
                 xx += x_sign;
-                if (dg.floor[yy][xx].feature_id >= MIN_CLOSED_SPACE) {
+                if (tileIsClosedSpace(dg.floor[yy][xx].feature_id)) {
                     return false;
                 }
                 yy += y_sign;
@@ -486,7 +486,7 @@ static bool lookSee(Coord_t coord, bool &transparent) {
     }
 
     Tile_t const &tile = dg.floor[coord.y][coord.x];
-    transparent = tile.feature_id <= MAX_OPEN_SPACE;
+    transparent = tileIsOpenSpace(tile.feature_id);
 
     if (los_hack_no_query) {
         return false; // Don't look at a direct line of sight. A hack.
@@ -532,7 +532,7 @@ static bool lookSee(Coord_t coord, bool &transparent) {
             }
         }
 
-        if (((los_rocks_and_objects != 0) || (msg[0] != 0)) && tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (((los_rocks_and_objects != 0) || (msg[0] != 0)) && tileIsClosedSpace(tile.feature_id)) {
             switch (tile.feature_id) {
                 case TILE_BOUNDARY_WALL:
                 case TILE_GRANITE_WALL:

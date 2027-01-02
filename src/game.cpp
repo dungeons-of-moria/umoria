@@ -125,7 +125,6 @@ static struct {
     {"Running: stop when map sector changes", &config::options::find_bound},
     {"Running: run through open doors", &config::options::run_ignore_doors},
     {"Prompt to pick up objects", &config::options::prompt_to_pickup},
-    {"Rogue like commands", &config::options::use_roguelike_keys},
     {"Show weights in inventory", &config::options::show_inventory_weights},
     {"Highlight and notice mineral seams", &config::options::highlight_seams},
     {"Beep for invalid character", &config::options::error_beep_sound},
@@ -231,32 +230,6 @@ int getRandomDirection() {
     return dir;
 }
 
-// map roguelike direction commands into numbers
-static char mapRoguelikeKeysToKeypad(char command) {
-    switch (command) {
-        case 'h':
-            return '4';
-        case 'y':
-            return '7';
-        case 'k':
-            return '8';
-        case 'u':
-            return '9';
-        case 'l':
-            return '6';
-        case 'n':
-            return '3';
-        case 'j':
-            return '2';
-        case 'b':
-            return '1';
-        case '.':
-            return '5';
-        default:
-            return command;
-    }
-}
-
 // Prompts for a direction -RAK-
 // Direction memory added, for repeated commands.  -CJS
 bool getDirectionWithMemory(char *prompt, int &direction) {
@@ -281,10 +254,6 @@ bool getDirectionWithMemory(char *prompt, int &direction) {
         }
         game.command_count = oldCount;
 
-        if (config::options::use_roguelike_keys) {
-            command = mapRoguelikeKeysToKeypad(command);
-        }
-
         if (command >= '1' && command <= '9' && command != '5') {
             py.prev_dir = command - '0';
             direction = py.prev_dir;
@@ -304,10 +273,6 @@ bool getAllDirections(const char *prompt, int &direction) {
         if (!getCommand(prompt, command)) {
             game.player_free_turn = true;
             return false;
-        }
-
-        if (config::options::use_roguelike_keys) {
-            command = mapRoguelikeKeysToKeypad(command);
         }
 
         if (command >= '1' && command <= '9') {

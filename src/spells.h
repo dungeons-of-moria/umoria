@@ -18,7 +18,7 @@ enum MagicSpellFlags {
 
 // Spell_t is a base data object.
 // Holds the base game data for a spell
-// Note: the names for the spells are stored in spell_names[] array at index i, +31 if priest
+// Note: the names for the spells are stored in spell_names[] array at index i, +32 if priest
 typedef struct {
     uint8_t level_required;
     uint8_t mana_required;
@@ -26,8 +26,8 @@ typedef struct {
     uint8_t exp_gain_for_learning; // 1/4 of exp gained for learning spell
 } Spell_t;
 
-extern Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][31];
-extern const char *spell_names[62];
+extern Spell_t magic_spells[PLAYER_MAX_CLASSES - 1][32];
+extern const char *spell_names[63];
 
 int castSpellGetId(const char *prompt, int item_id, int &spell_id, int &spell_chance);
 
@@ -62,6 +62,7 @@ bool spellDestroyDoorsTrapsInDirection(Coord_t coord, int direction);
 bool spellPolymorphMonster(Coord_t coord, int direction);
 bool spellBuildWall(Coord_t coord, int direction);
 bool spellCloneMonster(Coord_t coord, int direction);
+bool spellCreateLake(Coord_t coord, int direction);
 void spellTeleportAwayMonster(int monster_id, int distance_from_player);
 void spellTeleportPlayerTo(Coord_t coord);
 bool spellTeleportAwayMonsterInDirection(Coord_t coord, int direction);

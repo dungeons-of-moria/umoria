@@ -272,7 +272,7 @@ static bool areaAffectStopLookingAtSquares(int i, int dir, int new_dir, Coord_t 
         invisible = false;
     }
 
-    if (tile.feature_id <= MAX_OPEN_SPACE || invisible) {
+    if (tileIsOpenSpace(tile.feature_id) || invisible) {
         if (find_openarea) {
             // Have we found a break?
             if (i < 0) {

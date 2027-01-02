@@ -43,6 +43,50 @@ Due to its lack of Windows and macOS support Moria was inaccessible to many
 people. Hopefully these changes will give many more people a chance to play
 this classic roguelike game.
 
+Arrow keys move the player north, south, east, and west, alongside the
+configured movement keys.
+
+## Moria 5.0 Inspired Features
+
+This feature set is inspired by the additions Robert Alan Koeneke planned for
+the unrealized Moria 5.0 release. It brings more environmental variety,
+equipment, and creature behavior to the dungeon while preserving Umoria's
+existing Tolkien-inspired setting.
+
+### Water and its effects
+
+Randomly generated, passable streams, pools, and lakes use the `~` map symbol.
+Streams can wind through the level; pools are small and contained, while lakes
+are larger. Water Spirits and Water Elementals are confined to water tiles.
+Water never replaces secret-wall terrain, occupied critical tiles, or any tile
+within a five-tile radius (including diagonals) of stairs, doors, or traps.
+This safety buffer also applies to the Mage's Create Lake spell.
+
+Wading can rust equipment: each eligible item has a 5% chance per step. In
+streams and pools, only boots are at risk; in lakes, boots, armor, and gloves
+can rust. While the player is in water, fire bolts and fire balls fizzle, and
+incoming fire damage is reduced to one third. Area spells and effects preserve
+water terrain.
+
+### Creatures and magic
+
+Some creatures react to water: Orcs avoid it, and selected trolls and giants
+can drown if trapped in a lake. A creature that can drown has a 10% chance per
+turn to do so when trapped in lake water without a dry exit. Mages can learn
+Create Lake at level 31; when it hits a monster, it forms a randomized lake
+under that creature, with a 50% chance to drown it if it is susceptible.
+Spell-created lakes recede one tile-deep rim per turn, revealing the remains of
+drowned creatures at their death locations. Monsters can also flee when their
+estimated combat strength is far below the player's.
+
+### New finds
+
+Three light-bearing orbs can be found and used like torches: the Orb of
+Hearthfire grants fire resistance, the Orb of Dread aggravates monsters, and
+the Orb of True Sight reveals invisible creatures. They use the normal
+light-source fuel system. New weapons include the trident, war hammer, and
+barbed spear; the Pearl of the Deep is a new treasure.
+
 
 ## Notes on Compiling Umoria
 

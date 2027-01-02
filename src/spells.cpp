@@ -118,7 +118,7 @@ int castSpellGetId(const char *prompt, int item_id, int &spell_id, int &spell_ch
     Spell_t *spells = magic_spells[py.misc.class_id - 1];
 
     int spell_count = 0;
-    int spell_list[31];
+    int spell_list[32];
 
     while (flags != 0u) {
         int pos = getAndClearFirstBit(flags);
@@ -331,7 +331,7 @@ bool spellDarkenArea(Coord_t coord) {
             for (spot.x = start_col; spot.x <= end_col; spot.x++) {
                 Tile_t &tile = dg.floor[spot.y][spot.x];
 
-                if (tile.perma_lit_room && tile.feature_id <= MAX_CAVE_FLOOR) {
+                if (tile.perma_lit_room && tile.feature_id <= MAX_CAVE_FLOOR && !tileIsWater(tile.feature_id)) {
                     tile.permanent_light = false;
                     tile.feature_id = TILE_DARK_FLOOR;
 
@@ -500,7 +500,7 @@ bool spellSurroundPlayerWithDoors() {
 
             Tile_t &tile = dg.floor[coord.y][coord.x];
 
-            if (tile.feature_id <= MAX_CAVE_FLOOR) {
+            if (tile.feature_id <= MAX_CAVE_FLOOR && !tileIsWater(tile.feature_id)) {
                 if (tile.treasure_id != 0) {
                     (void) dungeonDeleteObject(coord);
                 }
@@ -617,7 +617,7 @@ void spellLightLine(Coord_t coord, int direction) {
     while (!finished) {
         Tile_t &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             (void) playerMovePosition(direction, coord);
             finished = true;
             continue; // we're done here, break out of the loop
@@ -707,7 +707,7 @@ bool spellDisarmAllInDirection(Coord_t coord, int direction) {
         (void) playerMovePosition(direction, coord);
 
         distance++;
-    } while (distance <= config::treasure::OBJECT_BOLTS_MAX_RANGE && tile->feature_id <= MAX_OPEN_SPACE);
+    } while (distance <= config::treasure::OBJECT_BOLTS_MAX_RANGE && tileIsOpenSpace(tile->feature_id));
 
     return disarmed;
 }
@@ -806,7 +806,20 @@ static void spellFireBoltTouchesMonster(Tile_t &tile, int damage, int harm_type,
 }
 
 // Shoot a bolt in a given direction -RAK-
+static bool spellFireQuenchedByWater(int spell_type) {
+    if (spell_type != MagicSpellFlags::Fire || !tileIsWater(dg.floor[py.pos.y][py.pos.x].feature_id)) {
+        return false;
+    }
+
+    printMessage("The water quenches the flames.");
+    return true;
+}
+
 void spellFireBolt(Coord_t coord, int direction, int damage_hp, int spell_type, const std::string &spell_name) {
+    if (spellFireQuenchedByWater(spell_type)) {
+        return;
+    }
+
     bool (*dummy)(Inventory_t *);
     int harm_type = 0;
     uint32_t weapon_type;
@@ -828,7 +841,7 @@ void spellFireBolt(Coord_t coord, int direction, int damage_hp, int spell_type, 
 
         dungeonLiteSpot(old_coord);
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue; // we're done here, break out of the loop
         }
@@ -847,6 +860,10 @@ void spellFireBolt(Coord_t coord, int direction, int damage_hp, int spell_type, 
 
 // Shoot a ball in a given direction.  Note that balls have an area affect. -RAK-
 void spellFireBall(Coord_t coord, int direction, int damage_hp, int spell_type, const std::string &spell_name) {
+    if (spellFireQuenchedByWater(spell_type)) {
+        return;
+    }
+
     int total_hits = 0;
     int total_kills = 0;
     int max_distance = 2;
@@ -878,10 +895,10 @@ void spellFireBall(Coord_t coord, int direction, int damage_hp, int spell_type, 
 
         Tile_t *tile = &dg.floor[coord.y][coord.x];
 
-        if (tile->feature_id >= MIN_CLOSED_SPACE || tile->creature_id > 1) {
+        if (tileIsClosedSpace(tile->feature_id) || tile->creature_id > 1) {
             finished = true;
 
-            if (tile->feature_id >= MIN_CLOSED_SPACE) {
+            if (tileIsClosedSpace(tile->feature_id)) {
                 coord.y = old_coord.y;
                 coord.x = old_coord.x;
             }
@@ -901,7 +918,7 @@ void spellFireBall(Coord_t coord, int direction, int damage_hp, int spell_type, 
                             (void) dungeonDeleteObject(spot);
                         }
 
-                        if (tile->feature_id <= MAX_OPEN_SPACE) {
+                        if (tileIsOpenSpace(tile->feature_id)) {
                             if (tile->creature_id > 1) {
                                 Monster_t const &monster = monsters[tile->creature_id];
                                 Creature_t const &creature = creatures_list[monster.creature_id];
@@ -1001,7 +1018,7 @@ void spellBreath(Coord_t coord, int monster_id, int damage_hp, int spell_type, c
                     (void) dungeonDeleteObject(location);
                 }
 
-                if (tile.feature_id <= MAX_OPEN_SPACE) {
+                if (tileIsOpenSpace(tile.feature_id)) {
                     // must test status bit, not py.flags.blind here, flag could have
                     // been set by a previous monster, but the breath should still
                     // be visible until the blindness takes effect
@@ -1157,7 +1174,7 @@ bool spellChangeMonsterHitPoints(Coord_t coord, int direction, int damage_hp) {
 
         Tile_t const &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue;
         }
@@ -1196,7 +1213,7 @@ bool spellDrainLifeFromMonster(Coord_t coord, int direction) {
 
         Tile_t const &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue;
         }
@@ -1240,7 +1257,7 @@ bool spellSpeedMonster(Coord_t coord, int direction, int speed) {
 
         Tile_t const &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue;
         }
@@ -1290,7 +1307,7 @@ bool spellConfuseMonster(Coord_t coord, int direction) {
 
         Tile_t const &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue;
         }
@@ -1333,6 +1350,46 @@ bool spellConfuseMonster(Coord_t coord, int direction) {
     return confused;
 }
 
+bool spellCreateLake(Coord_t coord, int direction) {
+    for (int distance = 1; distance <= config::treasure::OBJECT_BOLTS_MAX_RANGE; distance++) {
+        (void) playerMovePosition(direction, coord);
+        Tile_t const &tile = dg.floor[coord.y][coord.x];
+
+        if (tileIsClosedSpace(tile.feature_id)) {
+            return false;
+        }
+
+        if (tile.creature_id <= 1) {
+            continue;
+        }
+
+        int monster_id = tile.creature_id;
+        Monster_t &monster = monsters[monster_id];
+        Creature_t const &creature = creatures_list[monster.creature_id];
+        if (!dungeonCreateLake(coord)) {
+            printMessage("The water cannot form around this creature.");
+            return false;
+        }
+
+        std::string name = monsterNameDescription(creature.name, monster.lit);
+        printMonsterActionText(name, "is engulfed by a newly formed lake.");
+
+        if ((creature.movement & config::monsters::move::CM_DROWNS) != 0u &&
+            randomNumber(100) <= config::monsters::MON_WATER_DROWNING_CHANCE) {
+            printMonsterActionText(name, "drowns beneath the water.");
+            dg.floor[coord.y][coord.x].drowned_corpse = true;
+            (void) monsterTakeHit(monster_id, monster.hp + 1);
+            displayCharacterExperience();
+        }
+
+        dungeonResetView();
+        updateMonsters(false);
+        return true;
+    }
+
+    return false;
+}
+
 // Sleep a creature. -RAK-
 bool spellSleepMonster(Coord_t coord, int direction) {
     int distance = 0;
@@ -1345,7 +1402,7 @@ bool spellSleepMonster(Coord_t coord, int direction) {
 
         Tile_t const &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue;
         }
@@ -1403,7 +1460,7 @@ bool spellWallToMud(Coord_t coord, int direction) {
                 turned = true;
                 printMessage("The wall turns into mud.");
             }
-        } else if (tile.treasure_id != 0 && tile.feature_id >= MIN_CLOSED_SPACE) {
+        } else if (tile.treasure_id != 0 && tileIsClosedSpace(tile.feature_id)) {
             finished = true;
 
             if (coordInsidePanel(coord) && caveTileVisible(coord)) {
@@ -1489,7 +1546,7 @@ bool spellDestroyDoorsTrapsInDirection(Coord_t coord, int direction) {
                 spellItemIdentifyAndRemoveRandomInscription(item);
             }
         }
-    } while ((distance <= config::treasure::OBJECT_BOLTS_MAX_RANGE) || tile->feature_id <= MAX_OPEN_SPACE);
+    } while ((distance <= config::treasure::OBJECT_BOLTS_MAX_RANGE) || tileIsOpenSpace(tile->feature_id));
 
     return destroyed;
 }
@@ -1507,7 +1564,7 @@ bool spellPolymorphMonster(Coord_t coord, int direction) {
 
         Tile_t const &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue;
         }
@@ -1519,14 +1576,16 @@ bool spellPolymorphMonster(Coord_t coord, int direction) {
             if (randomNumber(MON_MAX_LEVELS) > creature.level) {
                 finished = true;
 
-                dungeonDeleteMonster((int) tile.creature_id);
+                int new_creature_id =
+                    randomNumber(monster_levels[MON_MAX_LEVELS] - monster_levels[0]) - 1 + monster_levels[0];
+                if (monsterCanOccupyTile(new_creature_id, tile.feature_id)) {
+                    dungeonDeleteMonster((int) tile.creature_id);
+                    morphed = monsterPlaceNew(coord, new_creature_id, false);
 
-                // Place_monster() should always return true here.
-                morphed = monsterPlaceNew(coord, randomNumber(monster_levels[MON_MAX_LEVELS] - monster_levels[0]) - 1 + monster_levels[0], false);
-
-                // don't test tile.field_mark here, only permanent_light/temporary_light
-                if (morphed && coordInsidePanel(coord) && (tile.temporary_light || tile.permanent_light)) {
-                    morphed = true;
+                    // don't test tile.field_mark here, only permanent_light/temporary_light
+                    if (morphed && coordInsidePanel(coord) && (tile.temporary_light || tile.permanent_light)) {
+                        morphed = true;
+                    }
                 }
             } else {
                 auto name = monsterNameDescription(creature.name, monster.lit);
@@ -1550,7 +1609,7 @@ bool spellBuildWall(Coord_t coord, int direction) {
 
         Tile_t &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue; // we're done here, break out of the loop
         }
@@ -1614,7 +1673,7 @@ bool spellCloneMonster(Coord_t coord, int direction) {
 
         Tile_t const &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
         } else if (tile.creature_id > 1) {
             monsters[tile.creature_id].sleep_count = 0;
@@ -1629,23 +1688,26 @@ bool spellCloneMonster(Coord_t coord, int direction) {
 
 // Move the creature record to a new location -RAK-
 void spellTeleportAwayMonster(int monster_id, int distance_from_player) {
-    int counter = 0;
-
     Coord_t coord = Coord_t{0, 0};
     Monster_t &monster = monsters[monster_id];
 
-    do {
-        do {
-            coord.y = monster.pos.y + (randomNumber(2 * distance_from_player + 1) - (distance_from_player + 1));
-            coord.x = monster.pos.x + (randomNumber(2 * distance_from_player + 1) - (distance_from_player + 1));
-        } while (!coordInBounds(coord));
-
-        counter++;
-        if (counter > 9) {
-            counter = 0;
+    bool found_destination = false;
+    for (int attempt = 0; attempt < 1000; attempt++) {
+        if (attempt > 0 && attempt % 10 == 0) {
             distance_from_player += 5;
         }
-    } while ((dg.floor[coord.y][coord.x].feature_id >= MIN_CLOSED_SPACE) || (dg.floor[coord.y][coord.x].creature_id != 0));
+        coord.y = monster.pos.y + (randomNumber(2 * distance_from_player + 1) - (distance_from_player + 1));
+        coord.x = monster.pos.x + (randomNumber(2 * distance_from_player + 1) - (distance_from_player + 1));
+        if (coordInBounds(coord) && monsterCanOccupyTile(monster.creature_id, dg.floor[coord.y][coord.x].feature_id) &&
+            dg.floor[coord.y][coord.x].creature_id == 0) {
+            found_destination = true;
+            break;
+        }
+    }
+
+    if (!found_destination) {
+        return;
+    }
 
     dungeonMoveCreatureRecord(Coord_t{monster.pos.y, monster.pos.x}, coord);
     dungeonLiteSpot(Coord_t{monster.pos.y, monster.pos.x});
@@ -1676,7 +1738,8 @@ void spellTeleportPlayerTo(Coord_t coord) {
             counter = 0;
             distance++;
         }
-    } while (!coordInBounds(rnd_coord) || (dg.floor[rnd_coord.y][rnd_coord.x].feature_id >= MIN_CLOSED_SPACE) || (dg.floor[rnd_coord.y][rnd_coord.x].creature_id >= 2));
+    } while (!coordInBounds(rnd_coord) || tileIsClosedSpace(dg.floor[rnd_coord.y][rnd_coord.x].feature_id) ||
+             (dg.floor[rnd_coord.y][rnd_coord.x].creature_id >= 2));
 
     dungeonMoveCreatureRecord(py.pos, rnd_coord);
 
@@ -1711,7 +1774,7 @@ bool spellTeleportAwayMonsterInDirection(Coord_t coord, int direction) {
 
         Tile_t const &tile = dg.floor[coord.y][coord.x];
 
-        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tile.feature_id >= MIN_CLOSED_SPACE) {
+        if (distance > config::treasure::OBJECT_BOLTS_MAX_RANGE || tileIsClosedSpace(tile.feature_id)) {
             finished = true;
             continue;
         }
@@ -1866,10 +1929,14 @@ bool spellMassPolymorph() {
             if ((creature.movement & config::monsters::move::CM_WIN) == 0) {
                 coord.y = monster.pos.y;
                 coord.x = monster.pos.x;
-                dungeonDeleteMonster(id);
+                int new_creature_id =
+                    randomNumber(monster_levels[MON_MAX_LEVELS] - monster_levels[0]) - 1 + monster_levels[0];
+                if (!monsterCanOccupyTile(new_creature_id, dg.floor[coord.y][coord.x].feature_id)) {
+                    continue;
+                }
 
-                // Place_monster() should always return true here.
-                morphed = monsterPlaceNew(coord, randomNumber(monster_levels[MON_MAX_LEVELS] - monster_levels[0]) - 1 + monster_levels[0], false);
+                dungeonDeleteMonster(id);
+                morphed = monsterPlaceNew(coord, new_creature_id, false);
             }
         }
     }
